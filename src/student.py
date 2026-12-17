@@ -4,6 +4,7 @@ import os
 import random
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.patches as patches
 
 
 # Список достижений с условиями проверки (Задание 7)
@@ -523,6 +524,79 @@ class Student:
         print(f"╚{border}╝")
 
 
+def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
+    """Строит граф дерева решений выбора специализации строго в оттенках серого (Задание 15)."""
+    fig, ax = plt.subplots(figsize=(11, 7), facecolor="#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    def draw_node(x, y, w, h, text, bg_color="#F0F0F0", text_color="#111111", border_color="#222222", lw=1.6, fontsize=9.5):
+        box = patches.FancyBboxPatch(
+            (x - w / 2, y - h / 2), w, h,
+            boxstyle="round,pad=0.015,rounding_size=0.02",
+            facecolor=bg_color, edgecolor=border_color, linewidth=lw
+        )
+        ax.add_patch(box)
+        ax.text(x, y, text, ha="center", va="center", color=text_color, fontsize=fontsize, fontweight="bold")
+
+    def draw_arrow(x1, y1, x2, y2, label=""):
+        ax.annotate(
+            "", xy=(x2, y2), xytext=(x1, y1),
+            arrowprops=dict(arrowstyle="-|>", color="#333333", lw=1.6, shrinkA=0, shrinkB=0)
+        )
+        if label:
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            ax.text(mx, my, label, ha="center", va="center", fontsize=8.5, color="#111111",
+                    bbox=dict(boxstyle="round,pad=0.15", facecolor="#FFFFFF", edgecolor="#BDBDBD", lw=0.8))
+
+    # Заголовок
+    ax.text(0.5, 0.96, "Дерево решений: Выбор специализации студента", ha="center", va="center",
+            fontsize=14, fontweight="bold", color="#111111")
+
+    # Корень (Уровень 0)
+    draw_node(0.5, 0.86, 0.34, 0.075, "СТАРТ: Склонности и интересы\nстудента", bg_color="#222222", text_color="#FFFFFF", fontsize=10)
+
+    # Уровень 1: Вопросы / развилки
+    xs = [0.18, 0.50, 0.82]
+    q_texts = [
+        "Нравится писать код\nи решать алгоритмы?",
+        "Тянет к визуалу,\nUX и творчеству?",
+        "Интересны данные,\nлогика и статистика?"
+    ]
+    edge_labels = ["Путь кода", "Путь дизайна", "Путь данных"]
+
+    for x, q_txt, e_lbl in zip(xs, q_texts, edge_labels):
+        draw_arrow(0.5, 0.815, x, 0.705, e_lbl)
+        draw_node(x, 0.65, 0.25, 0.08, q_txt, bg_color="#EAEAEA", text_color="#111111")
+
+    # Уровень 2: Выбор действий
+    act_texts = [
+        "Выбор: Разработка ПО\nи архитектура систем",
+        "Выбор: Прототипирование\nи визуальный стиль",
+        "Выбор: Исследования,\nметрики и модели"
+    ]
+    for x, a_txt in zip(xs, act_texts):
+        draw_arrow(x, 0.595, x, 0.485, "Да")
+        draw_node(x, 0.43, 0.25, 0.08, a_txt, bg_color="#D6D6D6", text_color="#111111")
+
+    # Уровень 3: Итоговые специализации и множители
+    spec_texts = [
+        "СПЕЦИАЛИЗАЦИЯ:\nПРОГРАММИСТ\nИнт. ×1.3 | Упор. ×1.2",
+        "СПЕЦИАЛИЗАЦИЯ:\nДИЗАЙНЕР\nКреат. ×1.4 | Упор. ×1.1",
+        "СПЕЦИАЛИЗАЦИЯ:\nАНАЛИТИК\nИнт. ×1.4 | Упор. ×1.2"
+    ]
+    for x, s_txt in zip(xs, spec_texts):
+        draw_arrow(x, 0.375, x, 0.245, "Итог")
+        draw_node(x, 0.17, 0.26, 0.115, s_txt, bg_color="#3A3A3A", text_color="#FFFFFF", border_color="#111111", lw=2.0, fontsize=9.5)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+    plt.close(fig)
+    print(f"🌳 Граф дерева решений (grayscale) сохранён в {save_path}")
+
+
 def specialization_menu(student: Student):
     """Интерактивное меню выбора специализации студента (Задание 11)."""
     options = list(SPECIALIZATIONS.keys())
@@ -559,18 +633,4 @@ def show_xp_table(max_level: int = 10):
 
 
 if __name__ == "__main__":
-    print("--- Тест системы штрафов и бонусов (Задание 14) ---")
-    test_student = Student(name="Тестовый Студент", age=19, intelligence=12, creativity=10, perseverance=4)
-    test_student.update_statuses()
-    test_student.gain_xp(100, category="Интеллект")  # Упорство < 5 -> статус «Выгорание», опыт делится на 2
-
-    test_student.stats["Упорство"] = 10
-    test_student.stats["Интеллект"] = 22
-    test_student.update_statuses()
-    test_student.gain_xp(100, category="Интеллект")  # Интеллект > 20 -> статус «Одаренный», бонус к опыту
-
-    print("\n--- Обновление основного профиля ---")
-    student = Student.load_from_json("data/student_profile.json")
-    student.update_statuses()
-    student.show_profile()
-    student.save_to_json("data/student_profile.json")
+    plot_decision_tree("assets/decision_tree.png")
