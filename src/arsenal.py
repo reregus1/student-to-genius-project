@@ -30,21 +30,60 @@ DEFAULT_KNOWLEDGE_BASE = {
 }
 
 
+def selection_sort_skills(items: list, descending: bool = True) -> list:
+    """Сортировка выбором (Selection Sort) списка кортежей (название, уровень) без sort() (Задание 30)."""
+    arr = list(items)
+    n = len(arr)
+
+    for i in range(n - 1):
+        target_idx = i
+        for j in range(i + 1, n):
+            if descending:
+                if arr[j][1] > arr[target_idx][1]:
+                    target_idx = j
+            else:
+                if arr[j][1] < arr[target_idx][1]:
+                    target_idx = j
+
+        if target_idx != i:
+            arr[i], arr[target_idx] = arr[target_idx], arr[i]
+
+    return arr
+
+
 def find_knowledge_gaps(knowledge_base: dict, threshold: int = 50) -> list:
     """Находит темы с уровнем владения ниже threshold и возвращает отсортированный список пробелов (Задание 29)."""
-    gaps = [
+    raw_gaps = [
         (topic, mastery)
         for topic, mastery in knowledge_base.items()
         if mastery < threshold
     ]
-    # Сортируем от самого низкого уровня владения к более высокому
-    gaps.sort(key=lambda item: (item[1], item[0]))
-    return gaps
+    return selection_sort_skills(raw_gaps, descending=False)
 
 
 class GeniusArsenal:
     def __init__(self, knowledge_base: dict = None):
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
+
+    def sort_skills_by_mastery(self, descending: bool = True) -> list:
+        """Возвращает навыки из Базы знаний, отсортированные алгоритмом выбора (Задание 30)."""
+        pairs = [(topic, mastery) for topic, mastery in self.knowledge_base.items()]
+        return selection_sort_skills(pairs, descending=descending)
+
+    def show_sorted_skills(self, descending: bool = True):
+        """Выводит отсортированный рейтинг навыков по уровню владения."""
+        sorted_list = self.sort_skills_by_mastery(descending=descending)
+        order_label = "ПО УБЫВАНИЮ" if descending else "ПО ВОЗРАСТАНИЮ"
+        border = "═" * 64
+        print(f"\n╔{border}╗")
+        print(f"║ {f'РЕЙТИНГ НАВЫКОВ — СОРТИРОВКА ВЫБОРОМ ({order_label})':^62} ║")
+        print(f"╠{border}╣")
+        for idx, (topic, mastery) in enumerate(sorted_list, 1):
+            bar_len = mastery // 10
+            bar = "█" * bar_len + "░" * (10 - bar_len)
+            print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
+        print(f"╚{border}╝")
+        return sorted_list
 
     def get_gaps(self, threshold: int = 50) -> list:
         """Возвращает отсортированный список тем-пробелов из текущей Базы знаний."""
@@ -100,11 +139,10 @@ class GeniusArsenal:
 
 
 if __name__ == "__main__":
-    arsenal = GeniusArsenal()
-    arsenal.save_to_json("data/knowledge_base.json")
-    gaps_list = arsenal.show_gaps(threshold=50)
-    print("\nВозвращённый отсортированный список пробелов:", gaps_list)
+    arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
+    sorted_skills = arsenal.show_sorted_skills(descending=True)
 
     student = Student.load_from_json("data/student_profile.json")
-    student.add_diary_entry(f"Поиск пробелов: найдено {len(gaps_list)} тем с уровнем владения < 50%")
+    top_topic, top_val = sorted_skills[0]
+    student.add_diary_entry(f"Выполнена сортировка выбором по навыкам (лидер: «{top_topic}» — {top_val}%)")
     student.save_to_json("data/student_profile.json")
