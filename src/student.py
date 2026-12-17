@@ -1,3 +1,5 @@
+import json
+import os
 import random
 import numpy as np
 import matplotlib.pyplot as plt
@@ -70,18 +72,15 @@ class Student:
         num_vars = len(labels)
         angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
 
-        # Замыкаем контур многоугольника
         values_closed = values + values[:1]
         angles_closed = angles + angles[:1]
 
         fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True), facecolor="#FFFFFF")
         ax.set_facecolor("#F7F7F7")
 
-        # Отрисовка контура и заливки строго в чёрно-серой гамме
         ax.plot(angles_closed, values_closed, color="#1A1A1A", linewidth=2.2, linestyle="-", marker="o", markersize=6)
         ax.fill(angles_closed, values_closed, color="#7A7A7A", alpha=0.35)
 
-        # Настройка осей и подписей
         ax.set_theta_offset(np.pi / 2)
         ax.set_theta_direction(-1)
         ax.set_thetagrids(np.degrees(angles), [f"{lbl}\n({val})" for lbl, val in zip(labels, values)], fontsize=11, color="#111111", fontweight="bold")
@@ -98,6 +97,43 @@ class Student:
         plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
         plt.close(fig)
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
+
+    def save_to_json(self, filepath: str = "data/student_profile.json"):
+        """Сохраняет профиль студента в JSON-файл."""
+        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        data = {
+            "name": self.name,
+            "age": self.age,
+            "level": self.level,
+            "xp": self.xp,
+            "talent": self.talent,
+            "stats": self.stats
+        }
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+        print(f"💾 Профиль сохранён в файл: {filepath}")
+
+    @classmethod
+    def load_from_json(cls, filepath: str = "data/student_profile.json") -> "Student":
+        """Загружает профиль студента из JSON-файла и возвращает объект Student."""
+        if not os.path.exists(filepath):
+            raise FileNotFoundError(f"Файл сохранения не найден: {filepath}")
+
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        student = cls(
+            name=data["name"],
+            age=data["age"],
+            intelligence=data["stats"]["Интеллект"],
+            creativity=data["stats"]["Креативность"],
+            perseverance=data["stats"]["Упорство"]
+        )
+        student.level = data.get("level", 1)
+        student.xp = data.get("xp", 0)
+        student.talent = data.get("talent", "Не определён")
+        print(f"📂 Профиль успешно загружен из файла: {filepath}")
+        return student
 
     def show_profile(self):
         border = "═" * 54
@@ -137,5 +173,8 @@ if __name__ == "__main__":
     student = Student(name="Алексей", age=19)
     student.allocate_points(4, 3, 3)
     student.apply_random_talent()
-    student.show_profile()
-    student.plot_stats_radar()
+    student.save_to_json("data/student_profile.json")
+
+    print("\n--- Проверка загрузки профиля из JSON ---")
+    loaded_student = Student.load_from_json("data/student_profile.json")
+    loaded_student.show_profile()
