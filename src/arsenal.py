@@ -1,6 +1,8 @@
 import json
 import os
 import sys
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.student import Student
@@ -27,6 +29,22 @@ DEFAULT_KNOWLEDGE_BASE = {
     "Линейная алгебра и статистика": 65,
     "Основы машинного обучения": 28,
     "Сетевые запросы и REST API": 72
+}
+
+# Словарь зависимостей навыков: {целевой_навык: [список_необходимых_базовых_навыков]} (Задание 32)
+SKILL_DEPENDENCIES = {
+    "Переменные и типы данных": [],
+    "Условные операторы и циклы": ["Переменные и типы данных"],
+    "Функции и область видимости": ["Условные операторы и циклы"],
+    "Списки, кортежи и словари": ["Условные операторы и циклы"],
+    "Объектно-ориентированное программирование": ["Функции и область видимости", "Списки, кортежи и словари"],
+    "Алгоритмы сортировки и поиска": ["Списки, кортежи и словари"],
+    "Рекурсия и динамическое программирование": ["Функции и область видимости", "Алгоритмы сортировки и поиска"],
+    "Графы и деревья": ["Алгоритмы сортировки и поиска", "Объектно-ориентированное программирование"],
+    "Линейная алгебра и статистика": [],
+    "Библиотека NumPy и матрицы": ["Списки, кортежи и словари", "Линейная алгебра и статистика"],
+    "Анализ данных в Pandas": ["Библиотека NumPy и матрицы"],
+    "Основы машинного обучения": ["Линейная алгебра и статистика", "Анализ данных в Pandas", "Графы и деревья"]
 }
 
 
@@ -84,9 +102,135 @@ def binary_search_topic(sorted_items: list, target_topic: str) -> tuple:
     return -1, None, None, steps
 
 
+def plot_skill_dependencies(
+    dependencies: dict = None,
+    knowledge_base: dict = None,
+    save_path: str = "assets/skill_dependencies.png"
+):
+    """Визуализирует словарь зависимостей навыков как направленный граф в grayscale (Задание 32)."""
+    deps = dependencies or SKILL_DEPENDENCIES
+    kb = knowledge_base or DEFAULT_KNOWLEDGE_BASE
+
+    # Координаты узлов по 5 уровням глубины (слева направо)
+    node_positions = {
+        "Переменные и типы данных": (0.09, 0.72, "Переменные\nи типы"),
+        "Линейная алгебра и статистика": (0.09, 0.22, "Линейная\nалгебра"),
+        "Условные операторы и циклы": (0.28, 0.72, "Условия\nи циклы"),
+        "Функции и область видимости": (0.47, 0.86, "Функции\nи области"),
+        "Списки, кортежи и словари": (0.47, 0.56, "Списки и\nсловари"),
+        "Объектно-ориентированное программирование": (0.68, 0.86, "ООП\nв Python"),
+        "Алгоритмы сортировки и поиска": (0.68, 0.63, "Сортировка\nи поиск"),
+        "Библиотека NumPy и матрицы": (0.68, 0.34, "NumPy и\nматрицы"),
+        "Рекурсия и динамическое программирование": (0.90, 0.88, "Рекурсия\nи ДП"),
+        "Графы и деревья": (0.90, 0.64, "Графы и\nдеревья"),
+        "Анализ данных в Pandas": (0.90, 0.40, "Анализ в\nPandas"),
+        "Основы машинного обучения": (0.90, 0.16, "Машинное\nобучение")
+    }
+
+    fig, ax = plt.subplots(figsize=(13, 7.5), facecolor="#FFFFFF")
+    ax.set_facecolor("#FAFAFA")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(
+        0.5, 0.96,
+        "Направленный граф зависимостей навыков (Skill Dependencies — Grayscale)",
+        ha="center", va="center", fontsize=13.5, fontweight="bold", color="#111111"
+    )
+
+    box_w, box_h = 0.145, 0.105
+
+    # 1. Сначала рисуем направленные рёбра (стрелки от базового навыка к зависимому)
+    for target, prereqs in deps.items():
+        if target not in node_positions:
+            continue
+        tx, ty, _ = node_positions[target]
+        for src in prereqs:
+            if src not in node_positions:
+                continue
+            sx, sy, _ = node_positions[src]
+
+            # Смещаем точки старта и финиша к границам прямоугольников
+            start_x = sx + box_w / 2 if abs(tx - sx) > 0.05 else sx
+            end_x = tx - box_w / 2 if abs(tx - sx) > 0.05 else tx
+            start_y = sy + (box_h / 2 if ty > sy and abs(tx - sx) <= 0.05 else (-box_h / 2 if ty < sy and abs(tx - sx) <= 0.05 else 0))
+            end_y = ty - (box_h / 2 if ty > sy and abs(tx - sx) <= 0.05 else (-box_h / 2 if ty < sy and abs(tx - sx) <= 0.05 else 0))
+
+            rad = 0.12 if abs(ty - sy) > 0.35 else 0.04
+            ax.annotate(
+                "",
+                xy=(end_x, end_y),
+                xytext=(start_x, start_y),
+                arrowprops=dict(
+                    arrowstyle="-|>",
+                    color="#333333",
+                    lw=1.5,
+                    connectionstyle=f"arc3,rad={rad}",
+                    shrinkA=2,
+                    shrinkB=2
+                ),
+                zorder=2
+            )
+
+    # 2. Рисуем вершины графа в оттенках серого (чем темнее блок, тем выше текущее владение)
+    for skill_full, (x, y, short_label) in node_positions.items():
+        mastery = kb.get(skill_full, 0)
+        if mastery >= 80:
+            bg, fg, edge = "#262626", "#FFFFFF", "#000000"
+        elif mastery >= 60:
+            bg, fg, edge = "#7A7A7A", "#FFFFFF", "#222222"
+        else:
+            bg, fg, edge = "#E6E6E6", "#111111", "#444444"
+
+        rect = patches.FancyBboxPatch(
+            (x - box_w / 2, y - box_h / 2),
+            box_w,
+            box_h,
+            boxstyle="round,pad=0.008,rounding_size=0.018",
+            facecolor=bg,
+            edgecolor=edge,
+            linewidth=1.6,
+            zorder=3
+        )
+        ax.add_patch(rect)
+        ax.text(
+            x, y,
+            f"{short_label}\n({mastery}%)",
+            ha="center", va="center",
+            fontsize=8.8, fontweight="bold", color=fg, zorder=4
+        )
+
+    # Легенда уровней владения в оттенках серого
+    legend_items = [
+        patches.Patch(facecolor="#262626", edgecolor="#000000", label="Освоено (≥ 80%)"),
+        patches.Patch(facecolor="#7A7A7A", edgecolor="#222222", label="Средний уровень (60–79%)"),
+        patches.Patch(facecolor="#E6E6E6", edgecolor="#444444", label="Требует изучения (< 60%)")
+    ]
+    ax.legend(
+        handles=legend_items,
+        loc="lower left",
+        frameon=True,
+        facecolor="#FFFFFF",
+        edgecolor="#888888",
+        fontsize=9.5
+    )
+
+    plt.tight_layout()
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+    plt.close(fig)
+    print(f"🕸️ Направленный граф зависимостей навыков (grayscale) сохранён в {save_path}")
+
+
 class GeniusArsenal:
-    def __init__(self, knowledge_base: dict = None):
+    def __init__(self, knowledge_base: dict = None, dependencies: dict = None):
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
+        self.dependencies = (dependencies or SKILL_DEPENDENCIES).copy()
+
+    def get_prerequisites(self, skill_name: str) -> list:
+        """Возвращает список базовых навыков, необходимых для изучения skill_name."""
+        return self.dependencies.get(skill_name, [])
 
     def get_alphabetical_items(self) -> list:
         """Сортирует базу знаний по алфавиту и возвращает список кортежей (тема, уровень) (Задание 31)."""
@@ -112,56 +256,9 @@ class GeniusArsenal:
         pairs = [(topic, mastery) for topic, mastery in self.knowledge_base.items()]
         return selection_sort_skills(pairs, descending=descending)
 
-    def show_sorted_skills(self, descending: bool = True):
-        """Выводит отсортированный рейтинг навыков по уровню владения."""
-        sorted_list = self.sort_skills_by_mastery(descending=descending)
-        order_label = "ПО УБЫВАНИЮ" if descending else "ПО ВОЗРАСТАНИЮ"
-        border = "═" * 64
-        print(f"\n╔{border}╗")
-        print(f"║ {f'РЕЙТИНГ НАВЫКОВ — СОРТИРОВКА ВЫБОРОМ ({order_label})':^62} ║")
-        print(f"╠{border}╣")
-        for idx, (topic, mastery) in enumerate(sorted_list, 1):
-            bar_len = mastery // 10
-            bar = "█" * bar_len + "░" * (10 - bar_len)
-            print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
-        print(f"╚{border}╝")
-        return sorted_list
-
     def get_gaps(self, threshold: int = 50) -> list:
         """Возвращает отсортированный список тем-пробелов из текущей Базы знаний."""
         return find_knowledge_gaps(self.knowledge_base, threshold=threshold)
-
-    def show_gaps(self, threshold: int = 50):
-        """Выводит отсортированный список пробелов (уровень владения < 50)."""
-        gaps = self.get_gaps(threshold=threshold)
-        border = "═" * 64
-        print(f"\n╔{border}╗")
-        print(f"║ {f'АЛГОРИТМ ПОИСКА ПРОБЕЛОВ (ВЛАДЕНИЕ < {threshold}%)':^62} ║")
-        print(f"╠{border}╣")
-        if not gaps:
-            print(f"║ {'Пробелов не обнаружено! Все темы изучены >= 50%.':<62} ║")
-        else:
-            for idx, (topic, mastery) in enumerate(gaps, 1):
-                bar_len = mastery // 10
-                bar = "█" * bar_len + "░" * (10 - bar_len)
-                print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
-        print(f"╚{border}╝")
-        return gaps
-
-    def show_knowledge_base(self):
-        """Выводит словарь Базы знаний из 20 тем в виде отформатированной таблицы."""
-        border = "═" * 64
-        print(f"╔{border}╗")
-        print(f"║ {f'БАЗА ЗНАНИЙ СТУДЕНТА ({len(self.knowledge_base)} ТЕМ)':^62} ║")
-        print(f"╠{border}╣")
-        for idx, (topic, mastery) in enumerate(self.knowledge_base.items(), 1):
-            bar_len = mastery // 10
-            bar = "█" * bar_len + "░" * (10 - bar_len)
-            print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
-        print(f"╠{border}╣")
-        avg_mastery = sum(self.knowledge_base.values()) / len(self.knowledge_base)
-        print(f"║ {'Средний уровень владения по всем темам:':<46} {avg_mastery:>14.1f}% ║")
-        print(f"╚{border}╝")
 
     def save_to_json(self, filepath: str = "data/knowledge_base.json"):
         """Сохраняет Базу знаний в JSON-файл."""
@@ -182,14 +279,9 @@ class GeniusArsenal:
 
 if __name__ == "__main__":
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    alpha_items = arsenal.get_alphabetical_items()
-    print("📚 База знаний (первые 5 тем по алфавиту):", [t for t, _ in alpha_items[:5]])
-
-    print("\n--- Тест бинарного поиска (Задание 31) ---")
-    arsenal.search_topic("Рекурсия и динамическое программирование")
-    arsenal.search_topic("Графы и деревья")
-    arsenal.search_topic("Квантовые вычисления")
+    print("🔗 Зависимости для «Основы машинного обучения»:", arsenal.get_prerequisites("Основы машинного обучения"))
+    plot_skill_dependencies(arsenal.dependencies, arsenal.knowledge_base, save_path="assets/skill_dependencies.png")
 
     student = Student.load_from_json("data/student_profile.json")
-    student.add_diary_entry("Реализована сортировка базы по алфавиту и бинарный поиск тем (Задание 31)")
+    student.add_diary_entry("Построен направленный граф зависимостей навыков (Задание 32)")
     student.save_to_json("data/student_profile.json")
