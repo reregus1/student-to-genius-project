@@ -1,19 +1,236 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <title>Student to Genius — Прогресс</title>
-    <style>
-        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; line-height: 1.6; padding: 0 20px; }
-        h1 { color: #2c3e50; }
-        .card { background: #f4f6f8; padding: 20px; border-radius: 8px; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>От студента до гения — Путь развития персонажа</title>
+  <style>
+    :root {
+      --bg: #f7f7f7;
+      --surface: #ffffff;
+      --ink: #111111;
+      --muted: #555555;
+      --border: #d4d4d4;
+      --accent: #1f1f1f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    header {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 48px 36px;
+      border-radius: 14px;
+      margin-bottom: 32px;
+    }
+    header .badge {
+      display: inline-block;
+      border: 1px solid #888888;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      color: #e0e0e0;
+    }
+    header h1 {
+      font-size: 34px;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+    header p {
+      color: #d6d6d6;
+      max-width: 720px;
+      font-size: 16px;
+      margin-bottom: 24px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 11px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: #ffffff; color: #111111; }
+    .btn-secondary { background: transparent; color: #ffffff; border: 1px solid #888888; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .metric-card .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .metric-card .value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+    }
+    section h2 {
+      font-size: 22px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .timeline {
+      display: grid;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .step {
+      padding: 14px 18px;
+      border-left: 4px solid var(--accent);
+      background: #fafafa;
+      border-radius: 0 8px 8px 0;
+    }
+    .step h3 { font-size: 16px; margin-bottom: 4px; }
+    .step p { font-size: 14px; color: var(--muted); }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      margin-top: 16px;
+    }
+    figure {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fafafa;
+      text-align: center;
+    }
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+    figcaption {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 24px;
+    }
+    footer a { color: var(--ink); font-weight: 600; }
+  </style>
 </head>
 <body>
-    <h1>Student to Genius Project</h1>
-    <div class="card">
-        <h2>Статистика проекта</h2>
-        <p>Статус: В разработке (ветка dev)</p>
+  <div class="container">
+    <header>
+      <div class="badge">Python • Симуляция • Алгоритмы • Аналитика</div>
+      <h1>От студента до гения</h1>
+      <p>
+        Интерактивная RPG-симуляция образовательного пути: от создания базового профиля первокурсника
+        и поиска менторов до графа зависимостей навыков, алгоритма Дейкстры и защиты финального проекта.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.comreregus1/student-to-genius-project" target="_blank">Исходный код на GitHub</a>
+        <a class="btn btn-secondary" href="assets/genius_certificate.png" target="_blank">Открыть Сертификат Гения</a>
+        <a class="btn btn-secondary" href="assets/final_dashboard.png" target="_blank">Открыть Финальный дашборд</a>
+      </div>
+    </header>
+
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="label">Герой проекта</div>
+        <div class="value">Алексей</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Достигнутый уровень</div>
+        <div class="value">Уровень 6 (Программист)</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Индекс Гениальности</div>
+        <div class="value">848 / 1000</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Присвоенный титул</div>
+        <div class="value" style="font-size: 17px;">Признанный Гений (Мастер алгоритмов и систем)</div>
+      </div>
     </div>
+
+    <section>
+      <h2>История проекта: 5 этапов эволюции</h2>
+      <div class="timeline">
+        <div class="step">
+          <h3>Блок 1. Инициализация персонажа</h3>
+          <p>Создание класса <code>Student</code>, расчёт кривой опыта, распределение стартовых очков, генерация талантов, дневник событий и сохранение в JSON.</p>
+        </div>
+        <div class="step">
+          <h3>Блок 2. Путь логики и испытания</h3>
+          <p>Случайные события дня, выбор специализации с множителями XP, мини-игры, тест на потенциал гения, система статусов («Выгорание» / «Одаренный») и логирование в <code>game_log.txt</code>.</p>
+        </div>
+        <div class="step">
+          <h3>Блок 3. Петля обучения и Монте-Карло</h3>
+          <p>Симуляция 100 дней семестра, дерево навыков (0–100%), поиск менторов, ДП-оптимизация учебных часов, матрица расписания и 1000 симуляций стратегий с выгрузкой в <code>simulations.csv</code>.</p>
+        </div>
+        <div class="step">
+          <h3>Блок 4. Арсенал гения и графы</h3>
+          <p>База знаний из 20 тем, поиск пробелов, сортировка выбором, бинарный поиск по алфавиту, направленный граф зависимостей, алгоритм Дейкстры и RPG-инвентарь инструментов.</p>
+        </div>
+        <div class="step">
+          <h3>Блок 5. Финальный экзамен и сертификация</h3>
+          <p>Генерация темы дипломного проекта («Интерактивная RPG-платформа геймификации образования»), защита перед комиссией, расчёт Индекса Гениальности, сравнение с Великими Умами и выпуск сертификата.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Артефакты выпускника</h2>
+      <div class="preview-grid">
+        <figure>
+          <img src="assets/genius_certificate.png" alt="Сертификат Гения" />
+          <figcaption>Официальный Сертификат Гения — <a href="assets/genius_certificate.png" target="_blank">скачать в полном размере</a></figcaption>
+        </figure>
+        <figure>
+          <img src="assets/final_dashboard.png" alt="Финальный дашборд пути студента" />
+          <figcaption>Единый дашборд прогресса (характеристики, 100 дней семестра, навыки, сравнение с великими умами)</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <footer>
+      Проект «От студента до гения» • Код и документация:
+      <a href="https://github.comreregus1/student-to-genius-project" target="_blank">github.comreregus1/student-to-genius-project</a>
+    </footer>
+  </div>
 </body>
 </html>
