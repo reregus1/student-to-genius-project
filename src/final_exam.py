@@ -528,9 +528,145 @@ def generate_genius_certificate(
     return save_path
 
 
+
+
+def plot_final_dashboard(
+    student: Student,
+    arsenal: GeniusArsenal = None,
+    save_path: str = "assets/final_dashboard.png"
+) -> str:
+    """Строит единый 4-панельный дашборд всего пути студента в grayscale (Задание 42)."""
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import matplotlib.gridspec as gridspec
+
+    arsenal = arsenal or GeniusArsenal.load_from_json("data/knowledge_base.json")
+    comp = compare_with_great_minds(student, arsenal)
+    student_idx = comp["student_index"]
+
+    if not student.semester_history:
+        student.simulate_semester(days=100, silent=True)
+
+    fig = plt.figure(figsize=(15, 10.5), facecolor="#FFFFFF")
+    gs = gridspec.GridSpec(2, 2, figure=fig, hspace=0.34, wspace=0.25)
+
+    # Общая шапка дашборда
+    fig.suptitle(
+        f"ФИНАЛЬНЫЙ ДАШБОРД ПУТИ СТУДЕНТА: {student.name.upper()} (УР. {student.level} | {student.specialization.upper()})\n"
+        f"Индекс Гениальности: {student_idx} / 1000 | Ментор: {student.mentor}",
+        fontsize=14, fontweight="bold", color="#111111", y=0.97
+    )
+
+    # 1. Панель [0, 0]: Лепестковая диаграмма характеристик (Radar Chart)
+    ax_radar = fig.add_subplot(gs[0, 0], polar=True)
+    ax_radar.set_facecolor("#F7F7F7")
+    stat_labels = list(student.stats.keys())
+    stat_vals = list(student.stats.values())
+    angles = np.linspace(0, 2 * np.pi, len(stat_labels), endpoint=False).tolist()
+    vals_closed = stat_vals + stat_vals[:1]
+    angles_closed = angles + angles[:1]
+
+    ax_radar.plot(angles_closed, vals_closed, color="#1A1A1A", linewidth=2.2, marker="o", markersize=6)
+    ax_radar.fill(angles_closed, vals_closed, color="#7A7A7A", alpha=0.35)
+    ax_radar.set_theta_offset(np.pi / 2)
+    ax_radar.set_theta_direction(-1)
+    ax_radar.set_thetagrids(
+        np.degrees(angles),
+        [f"{lbl}\n({val})" for lbl, val in zip(stat_labels, stat_vals)],
+        fontsize=10, fontweight="bold", color="#111111"
+    )
+    ax_radar.set_ylim(0, max(stat_vals) + 4)
+    ax_radar.yaxis.grid(True, color="#BDBDBD", linestyle="--", linewidth=0.8)
+    ax_radar.xaxis.grid(True, color="#9E9E9E", linestyle="-", linewidth=0.8)
+    ax_radar.spines["polar"].set_color("#424242")
+    ax_radar.tick_params(axis="y", colors="#555555", labelsize=8.5)
+    ax_radar.set_title("1. Профиль характеристик персонажа", fontsize=11.5, fontweight="bold", color="#111111", pad=16)
+
+    # 2. Панель [0, 1]: Динамика роста XP и уровня за 100 дней семестра
+    ax_sem = fig.add_subplot(gs[0, 1])
+    ax_sem.set_facecolor("#F8F8F8")
+    days = [item["day"] for item in student.semester_history]
+    levels = [item["level"] for item in student.semester_history]
+    cum_xp = []
+    running = 0
+    for item in student.semester_history:
+        if "cumulative_xp" in item:
+            cum_xp.append(item["cumulative_xp"])
+        else:
+            running += item.get("earned_today", 0)
+            cum_xp.append(running)
+
+    line1 = ax_sem.plot(days, cum_xp, color="#1A1A1A", linewidth=2.2, label="Накопленный XP")
+    ax_sem.fill_between(days, cum_xp, color="#9E9E9E", alpha=0.22)
+    ax_sem.set_xlabel("День семестра", fontsize=10, fontweight="bold", color="#111111")
+    ax_sem.set_ylabel("Накопленный XP", fontsize=10, fontweight="bold", color="#111111")
+    ax_sem.grid(True, linestyle="--", linewidth=0.7, color="#CCCCCC")
+    ax_sem.tick_params(colors="#222222")
+
+    ax_sem_lvl = ax_sem.twinx()
+    line2 = ax_sem_lvl.step(days, levels, where="post", color="#555555", linestyle="--", linewidth=2.0, label="Уровень")
+    ax_sem_lvl.set_ylabel("Уровень", fontsize=10, fontweight="bold", color="#444444")
+    ax_sem_lvl.set_yticks(range(min(levels), max(levels) + 2))
+    ax_sem_lvl.tick_params(colors="#444444")
+
+    lines = line1 + line2
+    labels = [l.get_label() for l in lines]
+    ax_sem.legend(lines, labels, loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#888888", fontsize=9)
+    ax_sem.set_title("2. Прогресс за 100 дней учебного семестра", fontsize=11.5, fontweight="bold", color="#111111", pad=10)
+    for spine in ax_sem.spines.values():
+        spine.set_color("#424242")
+
+    # 3. Панель [1, 0]: Освоение навыков из Skill Tree (%)
+    ax_skills = fig.add_subplot(gs[1, 0])
+    ax_skills.set_facecolor("#F8F8F8")
+    skill_names = list(student.skills.keys())
+    skill_vals = list(student.skills.values())
+    y_pos = np.arange(len(skill_names))
+    bar_colors = ["#262626" if v >= 100 else ("#6E6E6E" if v >= 50 else "#BDBDBD") for v in skill_vals]
+
+    bars = ax_skills.barh(y_pos, skill_vals, color=bar_colors, edgecolor="#111111", height=0.58)
+    ax_skills.set_yticks(y_pos)
+    ax_skills.set_yticklabels([s[:26] + ("…" if len(s) > 26 else "") for s in skill_names], fontsize=9.5, fontweight="bold", color="#111111")
+    ax_skills.set_xlim(0, 115)
+    ax_skills.set_xlabel("Прогресс изучения (%)", fontsize=10, fontweight="bold", color="#111111")
+    ax_skills.grid(axis="x", linestyle="--", linewidth=0.7, color="#CCCCCC")
+    ax_skills.set_title("3. Дерево навыков (Skill Tree)", fontsize=11.5, fontweight="bold", color="#111111", pad=10)
+    for bar, val in zip(bars, skill_vals):
+        ax_skills.text(val + 2, bar.get_y() + bar.get_height() / 2, f"{val}%", va="center", fontsize=9, fontweight="bold", color="#111111")
+    for spine in ax_skills.spines.values():
+        spine.set_color("#424242")
+
+    # 4. Панель [1, 1]: Сравнение Индекса Гениальности с Великими Умами
+    ax_minds = fig.add_subplot(gs[1, 1])
+    ax_minds.set_facecolor("#F8F8F8")
+    names = [f"{student.name} (Вы)"] + [c["name"] for c in comp["comparisons"]]
+    scores = [student_idx] + [c["target_index"] for c in comp["comparisons"]]
+    m_colors = ["#111111"] + ["#8C8C8C"] * len(comp["comparisons"])
+    x_pos = np.arange(len(names))
+
+    m_bars = ax_minds.bar(x_pos, scores, color=m_colors, edgecolor="#111111", width=0.56)
+    m_bars[0].set_hatch("///")
+    ax_minds.set_xticks(x_pos)
+    ax_minds.set_xticklabels([n.split()[-1] if "Вы" not in n else "Вы" for n in names], fontsize=9.5, fontweight="bold", color="#111111")
+    ax_minds.set_ylim(0, 1120)
+    ax_minds.set_ylabel("Индекс Гениальности (0–1000)", fontsize=10, fontweight="bold", color="#111111")
+    ax_minds.grid(axis="y", linestyle="--", linewidth=0.7, color="#CCCCCC")
+    ax_minds.set_title("4. Сравнение с Великими Умами", fontsize=11.5, fontweight="bold", color="#111111", pad=10)
+    for bar, sc in zip(m_bars, scores):
+        ax_minds.text(bar.get_x() + bar.get_width() / 2, sc + 18, str(sc), ha="center", fontsize=9, fontweight="bold", color="#111111")
+    for spine in ax_minds.spines.values():
+        spine.set_color("#424242")
+
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    plt.savefig(save_path, dpi=160, facecolor="#FFFFFF")
+    plt.close(fig)
+    print(f"📊 Финальный 4-панельный дашборд (grayscale) сохранён в {save_path}")
+    return save_path
+
+
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    cert_path = generate_genius_certificate(student, arsenal, save_path="assets/genius_certificate.png")
-    student.add_diary_entry(f"Выдан официальный Сертификат Гения ({cert_path})")
+    dash_path = plot_final_dashboard(student, arsenal, save_path="assets/final_dashboard.png")
+    student.add_diary_entry(f"Сгенерирован единый Финальный дашборд ({dash_path})")
     student.save_to_json("data/student_profile.json")
