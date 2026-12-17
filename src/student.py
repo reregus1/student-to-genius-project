@@ -1,9 +1,13 @@
+import random
+
+
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
         self.name = name
         self.age = age
         self.level = 1
         self.xp = 0
+        self.talent = "Не определён"
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
@@ -28,7 +32,7 @@ class Student:
             self.stats["Интеллект"] += intelligence
             self.stats["Креативность"] += creativity
             self.stats["Упорство"] += perseverance
-            print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), но осталось неиспользованных очков: {remaining}.")
+            print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), осталось: {remaining}.")
             return True
         else:
             self.stats["Интеллект"] += intelligence
@@ -37,20 +41,40 @@ class Student:
             print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
             return True
 
+    def apply_random_talent(self):
+        """Генерирует случайный стартовый талант с помощью модуля random и начисляет бонус."""
+        talents_pool = [
+            ("Аналитический ум (+2 Интеллект)", {"Интеллект": 2}),
+            ("Нестандартное мышление (+2 Креативность)", {"Креативность": 2}),
+            ("Железная воля (+2 Упорство)", {"Упорство": 2}),
+            ("Быстрая обучаемость (+1 Интеллект, +1 Упорство)", {"Интеллект": 1, "Упорство": 1}),
+            ("Творческий прорыв (+1 Интеллект, +1 Креативность)", {"Интеллект": 1, "Креативность": 1}),
+            ("Разносторонний студент (+1 ко всем)", {"Интеллект": 1, "Креативность": 1, "Упорство": 1}),
+        ]
+
+        talent_name, bonuses = random.choice(talents_pool)
+        self.talent = talent_name
+
+        for stat, bonus in bonuses.items():
+            self.stats[stat] += bonus
+
+        print(f"🎲 Выпал стартовый талант: {self.talent}!")
+
     def show_profile(self):
-        border = "═" * 38
+        border = "═" * 54
         print(f"╔{border}╗")
-        print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^36} ║")
+        print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^52} ║")
         print(f"╠{border}╣")
-        print(f"║ Имя:          {self.name:<22} ║")
-        print(f"║ Возраст:      {self.age:<22} ║")
-        print(f"║ Уровень:      {self.level:<22} ║")
-        print(f"║ Опыт (XP):    {self.xp} / {self.xp_to_next_level():<16} ║")
+        print(f"║ Имя:          {self.name:<38} ║")
+        print(f"║ Возраст:      {self.age:<38} ║")
+        print(f"║ Уровень:      {self.level:<38} ║")
+        print(f"║ Опыт (XP):    {f'{self.xp} / {self.xp_to_next_level()}':<38} ║")
+        print(f"║ Талант:       {self.talent:<38} ║")
         print(f"╠{border}╣")
-        print(f"║ {'ХАРАКТЕРИСТИКИ':^36} ║")
+        print(f"║ {'ХАРАКТЕРИСТИКИ':^52} ║")
         print(f"╠{border}╣")
         for stat_name, value in self.stats.items():
-            print(f"║ {stat_name:<14} {value:>21} ║")
+            print(f"║ {stat_name:<14} {value:>37} ║")
         print(f"╚{border}╝")
 
 
@@ -70,20 +94,9 @@ def show_xp_table(max_level: int = 10):
     print("╚═════════╩════════════════════════╝")
 
 
-def interactive_allocation(student: Student, limit: int = 10):
-    """Интерактивное распределение стартовых очков через ввод с клавиатуры."""
-    print(f"У вас есть {limit} стартовых очков.")
-    intel = int(input("Сколько очков добавить в Интеллект? "))
-    creat = int(input("Сколько очков добавить в Креативность? "))
-    persev = int(input("Сколько очков добавить в Упорство? "))
-    student.allocate_points(intel, creat, persev, limit=limit)
-
-
 if __name__ == "__main__":
     student = Student(name="Алексей", age=19)
-    print("--- Проверка ветвлений при распределении 10 очков ---")
-    student.allocate_points(5, 4, 3)   # Сумма 12 > 10 (сработает ветка превышения лимита)
-    student.allocate_points(-1, 6, 5)  # Отрицательное значение (сработает ветка ошибки)
-    student.allocate_points(4, 3, 3)   # Сумма 10 == 10 (успешное распределение)
+    student.allocate_points(4, 3, 3)
+    student.apply_random_talent()
     print()
     student.show_profile()
