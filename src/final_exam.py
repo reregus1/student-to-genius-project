@@ -416,12 +416,121 @@ def compare_with_great_minds(
     }
 
 
+
+
+def generate_genius_certificate(
+    student: Student,
+    arsenal: GeniusArsenal = None,
+    save_path: str = "assets/genius_certificate.png"
+) -> str:
+    """Генерирует изображение 'Сертификата Гения' с именем, индексом и датой в grayscale (Задание 41)."""
+    from datetime import datetime
+    import matplotlib.pyplot as plt
+    import matplotlib.patches as patches
+
+    report = calculate_genius_index(student, arsenal, save_report=True)
+    genius_index = report["genius_index"]
+    rank = report["rank"]
+    issue_date = datetime.now().strftime("%d.%m.%Y")
+
+    project_title = "Интеллектуальный движок анализа знаний"
+    if os.path.exists("data/final_project.json"):
+        with open("data/final_project.json", "r", encoding="utf-8") as f:
+            proj = json.load(f)
+            project_title = proj.get("title", project_title)
+
+    fig, ax = plt.subplots(figsize=(11, 7.5), facecolor="#FFFFFF")
+    ax.set_facecolor("#FAFAFA")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    # Внешняя и внутренняя декоративные рамки сертификата (grayscale)
+    outer_frame = patches.Rectangle(
+        (0.03, 0.04), 0.94, 0.92,
+        fill=True, facecolor="#F9F9F9", edgecolor="#1A1A1A", linewidth=3.2
+    )
+    inner_frame = patches.Rectangle(
+        (0.048, 0.062), 0.904, 0.876,
+        fill=False, edgecolor="#6E6E6E", linewidth=1.2, linestyle="--"
+    )
+    ax.add_patch(outer_frame)
+    ax.add_patch(inner_frame)
+
+    # Угловые акценты
+    for cx, cy in [(0.048, 0.062), (0.952, 0.062), (0.048, 0.938), (0.952, 0.938)]:
+        ax.scatter([cx], [cy], s=70, color="#1A1A1A", marker="D", zorder=5)
+
+    # Верхний колонтитул
+    ax.text(
+        0.5, 0.87, "АКАДЕМИЯ АЛГОРИТМОВ И СИСТЕМНОЙ ИНЖЕНЕРИИ",
+        ha="center", va="center", fontsize=10.5, fontweight="bold", color="#555555"
+    )
+    ax.text(
+        0.5, 0.79, "СЕРТИФИКАТ ГЕНИЯ",
+        ha="center", va="center", fontsize=25, fontweight="bold", color="#111111"
+    )
+    ax.plot([0.22, 0.78], [0.74, 0.74], color="#222222", linewidth=1.6)
+
+    # Основной текст и имя студента
+    ax.text(
+        0.5, 0.68, "Настоящим документом подтверждается, что",
+        ha="center", va="center", fontsize=12, color="#333333"
+    )
+    ax.text(
+        0.5, 0.60, student.name.upper(),
+        ha="center", va="center", fontsize=22, fontweight="bold", color="#000000"
+    )
+    ax.plot([0.28, 0.72], [0.555, 0.555], color="#888888", linewidth=1.0)
+
+    ax.text(
+        0.5, 0.50,
+        f"успешно завершил программу «От студента до гения» (Уровень {student.level}, {student.specialization})\n"
+        f"и защитил финальный проект «{project_title}»",
+        ha="center", va="center", fontsize=10.5, color="#222222", linespacing=1.45
+    )
+
+    # Плашка с Индексом Гениальности
+    badge = patches.FancyBboxPatch(
+        (0.24, 0.31), 0.52, 0.125,
+        boxstyle="round,pad=0.015,rounding_size=0.025",
+        facecolor="#242424", edgecolor="#000000", linewidth=2.0
+    )
+    ax.add_patch(badge)
+    ax.text(
+        0.5, 0.39, f"ИНДЕКС ГЕНИАЛЬНОСТИ: {genius_index} / 1000",
+        ha="center", va="center", fontsize=14.5, fontweight="bold", color="#FFFFFF"
+    )
+    ax.text(
+        0.5, 0.34, f"Присвоенный титул: {rank}",
+        ha="center", va="center", fontsize=10, color="#E0E0E0"
+    )
+
+    # Печать и дата выдачи внизу
+    seal_outer = patches.Circle((0.20, 0.17), 0.065, facecolor="#EAEAEA", edgecolor="#222222", linewidth=2.0)
+    seal_inner = patches.Circle((0.20, 0.17), 0.053, fill=False, edgecolor="#555555", linewidth=1.0, linestyle=":")
+    ax.add_patch(seal_outer)
+    ax.add_patch(seal_inner)
+    ax.text(0.20, 0.17, "GENIUS\nVERIFIED\n★", ha="center", va="center", fontsize=8, fontweight="bold", color="#111111")
+
+    ax.text(0.50, 0.18, f"Дата выдачи: {issue_date}", ha="center", va="center", fontsize=11, fontweight="bold", color="#111111")
+    ax.text(0.50, 0.135, "Рег. № S2G-2026-001", ha="center", va="center", fontsize=9.5, color="#555555")
+
+    ax.plot([0.68, 0.89], [0.165, 0.165], color="#222222", linewidth=1.2)
+    ax.text(0.785, 0.19, "Экзаменационная комиссия", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#222222")
+    ax.text(0.785, 0.14, "Подпись председателя", ha="center", va="center", fontsize=8.5, color="#555555")
+
+    plt.tight_layout()
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    plt.savefig(save_path, dpi=180, facecolor="#FFFFFF")
+    plt.close(fig)
+    print(f"📜 Сертификат Гения (grayscale) сгенерирован и сохранён в {save_path}")
+    return save_path
+
+
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    comp = compare_with_great_minds(student, arsenal)
-    closest = comp["closest_mind"]
-    student.add_diary_entry(
-        f"Сравнение с великими умами: близость к {closest['name']} составляет {closest['proximity_pct']}%"
-    )
+    cert_path = generate_genius_certificate(student, arsenal, save_path="assets/genius_certificate.png")
+    student.add_diary_entry(f"Выдан официальный Сертификат Гения ({cert_path})")
     student.save_to_json("data/student_profile.json")
