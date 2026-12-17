@@ -39,6 +39,11 @@ ACHIEVEMENTS_LIST = [
         "title": "Особый дар",
         "description": "Получен стартовый талант",
         "condition": lambda s: s.talent != "Не определён"
+    },
+    {
+        "title": "Ветеран семестра",
+        "description": "Достигнут 5 уровень и выше",
+        "condition": lambda s: s.level >= 5
     }
 ]
 
@@ -194,6 +199,7 @@ class Student:
         self.statuses = []
         self.achievements = []
         self.diary = []
+        self.semester_history = []
         self.log_path = log_path
         self.update_statuses(silent=True)
 
@@ -246,6 +252,64 @@ class Student:
         self.statuses = new_statuses
         return self.statuses
 
+    def simulate_semester(self, days: int = 100) -> list:
+        """Симулирует N дней обучения: ежедневно начисляет опыт и случайно меняет статы (Задание 19)."""
+        print(f"\n📚 === СИМУЛЯЦИЯ УЧЕБНОГО СЕМЕСТРА ({days} ДНЕЙ) ===")
+        start_level = self.level
+        start_stats = self.stats.copy()
+        self.semester_history = []
+        total_earned_xp = 0
+        stat_keys = list(self.stats.keys())
+
+        self.log_event(f"СТАРТ СЕМЕСТРА: симуляция на {days} дней (Уровень {start_level}, Статы: {start_stats})")
+
+        for day in range(1, days + 1):
+            # 1. Ежедневное начисление базового опыта (15..35 XP) по случайному направлению
+            category = random.choice(stat_keys)
+            base_xp = random.randint(15, 35)
+            earned = self.gain_xp(base_xp, category=category, silent=True)
+            total_earned_xp += earned
+
+            # 2. Случайное изменение характеристик за день (-1, 0, +1 или +2 с перевесом в рост)
+            changed_stat = random.choice(stat_keys)
+            delta = random.choices([-1, 0, 1, 2], weights=[0.20, 0.35, 0.35, 0.10])[0]
+            if delta != 0:
+                self._change_stat(changed_stat, delta, reason=f"День семестра #{day}")
+
+            self.update_statuses(silent=True)
+            self.check_achievements(silent=True)
+
+            # Сохраняем срез состояния за день
+            self.semester_history.append({
+                "day": day,
+                "level": self.level,
+                "xp": self.xp,
+                "earned_today": earned,
+                "stats": self.stats.copy()
+            })
+
+            # Каждые 25 дней выводим промежуточный чекпоинт
+            if day % 25 == 0:
+                print(
+                    f"📅 День {day:>3}/{days}: Уровень {self.level} | XP {self.xp}/{self.xp_to_next_level()} | "
+                    f"Инт: {self.stats['Интеллект']}, Креат: {self.stats['Креативность']}, Упор: {self.stats['Упорство']}"
+                )
+
+        summary = (
+            f"Завершён семестр ({days} дн.): Ур. {start_level} -> {self.level}, "
+            f"набрано {total_earned_xp} XP"
+        )
+        print(f"\n✅ {summary}")
+        print("📊 Изменение характеристик за семестр:")
+        for k in stat_keys:
+            diff = self.stats[k] - start_stats[k]
+            sign = "+" if diff >= 0 else ""
+            print(f"   • {k}: {start_stats[k]} -> {self.stats[k]} ({sign}{diff})")
+
+        self.log_event(f"ИТОГ СЕМЕСТРА: {summary} | Финальные статы: {self.stats}")
+        self.add_diary_entry(summary)
+        return self.semester_history
+
     def take_aptitude_test(self, test_answers: list = None) -> int:
         """Проводит тест на профпригодность из 5 вопросов с валидацией ввода (Задания 13, 16)."""
         print("\n🧠 === ТЕСТ НА ПРОФПРИГОДНОСТЬ И ПОТЕНЦИАЛ ГЕНИЯ ===")
@@ -295,7 +359,7 @@ class Student:
         self.add_diary_entry(f"Выбрана специализация «{self.specialization}» ({mult_str})")
         return True
 
-    def gain_xp(self, base_xp: int, category: str = "Интеллект"):
+    def gain_xp(self, base_xp: int, category: str = "Интеллект", silent: bool = False) -> int:
         """Начисляет опыт с учётом специализации, штрафа «Выгорание» и бонуса «Одаренный»."""
         self.update_statuses(silent=True)
         mult = self.xp_multipliers.get(category, 1.0)
@@ -312,15 +376,20 @@ class Student:
 
         earned_xp = round(earned_xp)
         self.xp += earned_xp
-        print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
+        if not silent:
+            print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
         self.log_event(f"ОПЫТ: +{earned_xp} XP ({', '.join(notes)}), текущий прогресс {self.xp}/{self.xp_to_next_level()} XP")
 
         while self.xp >= self.xp_to_next_level():
             self.xp -= self.xp_to_next_level()
             self.level += 1
-            print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
+            if not silent:
+                print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
             self.log_event(f"УРОВЕНЬ ПОВЫШЕН: достигнут уровень {self.level}")
-            self.add_diary_entry(f"Достигнут {self.level} уровень!")
+            if not silent:
+                self.add_diary_entry(f"Достигнут {self.level} уровень!")
+
+        return earned_xp
 
     def play_guess_number(self, max_num: int = 20, max_attempts: int = 4, test_guesses: list = None) -> bool:
         """Мини-игра 'Угадай число' с циклом while и защитой ввода (Задания 12, 16)."""
@@ -440,7 +509,7 @@ class Student:
         self.check_achievements()
         return event
 
-    def check_achievements(self) -> list:
+    def check_achievements(self, silent: bool = False) -> list:
         """Проверяет условия достижений и добавляет новые в профиль студента."""
         newly_unlocked = []
         for ach in ACHIEVEMENTS_LIST:
@@ -448,10 +517,11 @@ class Student:
             if title not in self.achievements and ach["condition"](self):
                 self.achievements.append(title)
                 newly_unlocked.append(title)
-                print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
+                if not silent:
+                    print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
                 self.log_event(f"ДОСТИЖЕНИЕ: Открыта ачивка «{title}» ({ach['description']})")
 
-        if not newly_unlocked:
+        if not newly_unlocked and not silent:
             print("ℹ️ Новых достижений пока не открыто.")
         return newly_unlocked
 
@@ -506,7 +576,8 @@ class Student:
             "statuses": self.statuses,
             "stats": self.stats,
             "achievements": self.achievements,
-            "diary": self.diary
+            "diary": self.diary,
+            "semester_history": self.semester_history
         }
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
@@ -537,6 +608,7 @@ class Student:
         student.genius_rank = data.get("genius_rank", "Не определён")
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
+        student.semester_history = data.get("semester_history", [])
         student.update_statuses(silent=True)
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
@@ -683,7 +755,7 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    print("\n--- Тест автоматического логирования в data/game_log.txt (Задание 17) ---")
-    student.trigger_daily_event()
-    student.gain_xp(60, category="Интеллект")
+    student.simulate_semester(days=100)
+    print()
+    student.show_profile()
     student.save_to_json("data/student_profile.json")
