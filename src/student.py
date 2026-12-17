@@ -1,5 +1,6 @@
 from datetime import datetime
 import json
+import math
 import os
 import random
 from unittest.mock import patch
@@ -352,6 +353,95 @@ class Student:
         self.add_diary_entry(f"Изучен навык «{skill_name}» на 100% ({total_hours} ч.)")
         self.check_achievements()
         return total_hours
+
+    def optimize_study_hours(self, total_hours: int = 20, hours_per_session: int = 2, apply_plan: bool = True) -> dict:
+        """Распределяет бюджет часов между навыками (DP-рюкзак) для максимизации XP и уровня (Задание 23)."""
+        print(f"\n🧮 === ОПТИМИЗАЦИЯ УЧЕБНОГО ВРЕМЕНИ (БЮДЖЕТ: {total_hours} ЧАСОВ) ===")
+        self.update_statuses(silent=True)
+
+        candidates = []
+        for meta in SKILLS_CATALOG:
+            name = meta["name"]
+            current = self.skills.get(name, 0)
+            if current >= 100:
+                continue
+
+            remaining_pct = 100 - current
+            difficulty = meta["difficulty"]
+            category = meta["category"]
+            stat_bonus = max(1, self.stats.get(category, 10) // 6)
+            avg_gain_per_session = (max(6, round((14 + stat_bonus) / difficulty)) + 2) * self.skill_speed_multiplier
+            est_sessions = max(1, math.ceil(remaining_pct / avg_gain_per_session))
+            est_hours = est_sessions * hours_per_session
+
+            # Эффективная награда XP с учётом специализации и статусов
+            mult = self.xp_multipliers.get(category, 1.0)
+            eff_xp = meta["xp_reward"] * mult
+            if "Одаренный" in self.statuses:
+                eff_xp *= 1.25
+            if "Выгорание" in self.statuses:
+                eff_xp /= 2
+            eff_xp = round(eff_xp)
+
+            candidates.append({
+                "name": name,
+                "category": category,
+                "est_hours": est_hours,
+                "eff_xp": eff_xp,
+                "efficiency": round(eff_xp / est_hours, 2)
+            })
+
+        if not candidates:
+            print("🎉 Все навыки в каталоге уже освоены на 100%!")
+            return {"selected_skills": [], "used_hours": 0, "expected_xp": 0}
+
+        # Динамическое программирование (0-1 Knapsack) по бюджету часов
+        n = len(candidates)
+        dp = [[0] * (total_hours + 1) for _ in range(n + 1)]
+
+        for i in range(1, n + 1):
+            w = candidates[i - 1]["est_hours"]
+            v = candidates[i - 1]["eff_xp"]
+            for h in range(total_hours + 1):
+                dp[i][h] = dp[i - 1][h]
+                if w <= h and dp[i - 1][h - w] + v > dp[i][h]:
+                    dp[i][h] = dp[i - 1][h - w] + v
+
+        # Восстанавливаем оптимальный набор навыков
+        selected = []
+        rem_h = total_hours
+        for i in range(n, 0, -1):
+            if dp[i][rem_h] != dp[i - 1][rem_h]:
+                item = candidates[i - 1]
+                selected.append(item)
+                rem_h -= item["est_hours"]
+        selected.reverse()
+
+        used_hours = sum(x["est_hours"] for x in selected)
+        expected_xp = sum(x["eff_xp"] for x in selected)
+
+        print("📋 Оптимальный учебный план:")
+        for idx, item in enumerate(selected, 1):
+            print(
+                f"   {idx}. {item['name']} — ~{item['est_hours']} ч. | "
+                f"Награда: +{item['eff_xp']} XP ({item['efficiency']} XP/час)"
+            )
+        print(f"⏱️ Итого запланировано: {used_hours} из {total_hours} ч. | Ожидаемый прирост: +{expected_xp} XP")
+        self.log_event(
+            f"ОПТИМИЗАЦИЯ: План на {used_hours}/{total_hours} ч. ({len(selected)} навыков, прогноз +{expected_xp} XP)"
+        )
+
+        if apply_plan and selected:
+            start_lvl = self.level
+            for item in selected:
+                self.train_skill(item["name"], hours_per_session=hours_per_session)
+            print(f"🚀 Учебный план выполнен! Уровень персонажа: {start_lvl} -> {self.level}")
+
+        return {
+            "selected_skills": [x["name"] for x in selected],
+            "used_hours": used_hours,
+            "expected_xp": expected_xp
+        }
 
     def show_skills(self):
         """Выводит список всех навыков из Skill Tree и текущий прогресс их изучения."""
@@ -936,12 +1026,8 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    # Ищем ментора в цикле while (если с 1-й попытки не повезёт, повторяем поиск)
-    while not student.find_mentor(max_attempts=5, chance=0.5):
-        pass
-
-    # Ускоренно (в 2 раза быстрее) изучаем навык с ментором
-    student.train_skill("Алгоритмы и структуры данных")
+    # Автоматически распределяем 20 учебных часов для максимизации XP и уровня
+    student.optimize_study_hours(total_hours=20, apply_plan=True)
     print()
     student.show_skills()
     student.save_to_json("data/student_profile.json")
