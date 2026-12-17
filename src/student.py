@@ -5,6 +5,41 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
+# Список достижений с условиями проверки (Задание 7)
+ACHIEVEMENTS_LIST = [
+    {
+        "title": "Умник",
+        "description": "Интеллект больше 10",
+        "condition": lambda s: s.stats["Интеллект"] > 10
+    },
+    {
+        "title": "Творец",
+        "description": "Креативность больше 10",
+        "condition": lambda s: s.stats["Креативность"] > 10
+    },
+    {
+        "title": "Несгибаемый",
+        "description": "Упорство больше 10",
+        "condition": lambda s: s.stats["Упорство"] > 10
+    },
+    {
+        "title": "Вундеркинд",
+        "description": "Интеллект достиг 15 и выше",
+        "condition": lambda s: s.stats["Интеллект"] >= 15
+    },
+    {
+        "title": "Гармоничное развитие",
+        "description": "Все характеристики не ниже 13",
+        "condition": lambda s: all(val >= 13 for val in s.stats.values())
+    },
+    {
+        "title": "Особый дар",
+        "description": "Получен стартовый талант",
+        "condition": lambda s: s.talent != "Не определён"
+    }
+]
+
+
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
         self.name = name
@@ -17,6 +52,7 @@ class Student:
             "Креативность": creativity,
             "Упорство": perseverance
         }
+        self.achievements = []
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
@@ -64,6 +100,20 @@ class Student:
 
         print(f"🎲 Выпал стартовый талант: {self.talent}!")
 
+    def check_achievements(self) -> list:
+        """Проверяет условия достижений и добавляет новые в профиль студента."""
+        newly_unlocked = []
+        for ach in ACHIEVEMENTS_LIST:
+            title = ach["title"]
+            if title not in self.achievements and ach["condition"](self):
+                self.achievements.append(title)
+                newly_unlocked.append(title)
+                print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
+
+        if not newly_unlocked:
+            print("ℹ️ Новых достижений пока не открыто.")
+        return newly_unlocked
+
     def plot_stats_radar(self, save_path: str = "assets/starting_stats.png"):
         """Строит лепестковую диаграмму характеристик строго в оттенках серого (grayscale)."""
         labels = list(self.stats.keys())
@@ -99,7 +149,7 @@ class Student:
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
 
     def save_to_json(self, filepath: str = "data/student_profile.json"):
-        """Сохраняет профиль студента в JSON-файл."""
+        """Сохраняет профиль студента (включая достижения) в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         data = {
             "name": self.name,
@@ -107,7 +157,8 @@ class Student:
             "level": self.level,
             "xp": self.xp,
             "talent": self.talent,
-            "stats": self.stats
+            "stats": self.stats,
+            "achievements": self.achievements
         }
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
@@ -132,11 +183,13 @@ class Student:
         student.level = data.get("level", 1)
         student.xp = data.get("xp", 0)
         student.talent = data.get("talent", "Не определён")
+        student.achievements = data.get("achievements", [])
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
 
     def show_profile(self):
         border = "═" * 54
+        ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
         print(f"╔{border}╗")
         print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^52} ║")
         print(f"╠{border}╣")
@@ -150,6 +203,10 @@ class Student:
         print(f"╠{border}╣")
         for stat_name, value in self.stats.items():
             print(f"║ {stat_name:<14} {value:>37} ║")
+        print(f"╠{border}╣")
+        print(f"║ {'ДОСТИЖЕНИЯ':^52} ║")
+        print(f"╠{border}╣")
+        print(f"║ {ach_text:<52} ║")
         print(f"╚{border}╝")
 
 
@@ -173,8 +230,8 @@ if __name__ == "__main__":
     student = Student(name="Алексей", age=19)
     student.allocate_points(4, 3, 3)
     student.apply_random_talent()
+    print("\n--- Проверка достижений ---")
+    student.check_achievements()
     student.save_to_json("data/student_profile.json")
-
-    print("\n--- Проверка загрузки профиля из JSON ---")
-    loaded_student = Student.load_from_json("data/student_profile.json")
-    loaded_student.show_profile()
+    print()
+    student.show_profile()
