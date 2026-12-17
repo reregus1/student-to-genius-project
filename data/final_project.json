@@ -16,5 +16,13 @@
     "complexity": "Высокая (Уровень Гения)",
     "xp_reward": 250,
     "status": "Защищён (Отлично (5))",
-    "defense_score": 56.0
+    "defense_score": 56.0,
+    "genius_index": 848,
+    "genius_rank_final": "Признанный Гений (Мастер алгоритмов и систем)",
+    "index_breakdown": {
+        "stats_score": 321.7,
+        "skills_score": 266.4,
+        "achievements_score": 150.0,
+        "level_and_potential_score": 110.0
+    }
 }

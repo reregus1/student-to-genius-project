@@ -239,7 +239,95 @@ def defend_final_project(
     }
 
 
+
+
+def calculate_genius_index(
+    student: Student,
+    arsenal: GeniusArsenal = None,
+    save_report: bool = True
+) -> dict:
+    """Комплексная формула расчёта 'Индекса Гениальности' от 0 до 1000 (Задание 39)."""
+    from src.student import ACHIEVEMENTS_LIST
+
+    arsenal = arsenal or GeniusArsenal.load_from_json("data/knowledge_base.json")
+
+    # 1. Блок характеристик (макс. 350 баллов)
+    stats_sum = sum(student.stats.values())
+    stats_score = min(350.0, (stats_sum / 90.0) * 350.0)
+    if "Одаренный" in student.statuses:
+        stats_score = min(350.0, stats_score + 30.0)
+    if "Выгорание" in student.statuses:
+        stats_score = max(0.0, stats_score - 40.0)
+
+    # 2. Блок навыков и базы знаний (макс. 350 баллов)
+    avg_skill = (sum(student.skills.values()) / len(student.skills)) if student.skills else 0.0
+    avg_kb = (sum(arsenal.knowledge_base.values()) / len(arsenal.knowledge_base)) if arsenal.knowledge_base else 0.0
+    combined_mastery = (avg_skill * 0.5 + avg_kb * 0.5) / 100.0
+    skills_score = min(350.0, combined_mastery * 350.0)
+
+    # 3. Блок достижений / ачивок (макс. 150 баллов)
+    total_ach = max(1, len(ACHIEVEMENTS_LIST))
+    unlocked_ach = len(student.achievements)
+    ach_score = min(150.0, (unlocked_ach / total_ach) * 150.0)
+
+    # 4. Блок уровня и скрытого потенциала (макс. 150 баллов)
+    lvl_part = min(100.0, student.level * 10.0)
+    pot_part = min(50.0, (student.genius_potential / 15.0) * 50.0)
+    level_score = lvl_part + pot_part
+
+    raw_index = stats_score + skills_score + ach_score + level_score
+    genius_index = int(max(0, min(1000, round(raw_index))))
+
+    if genius_index >= 850:
+        rank = "Абсолютный Гений (Легенда факультета)"
+    elif genius_index >= 700:
+        rank = "Признанный Гений (Мастер алгоритмов и систем)"
+    elif genius_index >= 500:
+        rank = "Талантливый Инженер (Уверенный профессионал)"
+    else:
+        rank = "Перспективный Студент (На пути к мастерству)"
+
+    report = {
+        "student_name": student.name,
+        "genius_index": genius_index,
+        "max_index": 1000,
+        "rank": rank,
+        "breakdown": {
+            "stats_score": round(stats_score, 1),
+            "skills_score": round(skills_score, 1),
+            "achievements_score": round(ach_score, 1),
+            "level_and_potential_score": round(level_score, 1)
+        }
+    }
+
+    border = "═" * 68
+    print(f"\n╔{border}╗")
+    print(f"║ {'РАСЧЁТ ИНДЕКСА ГЕНИАЛЬНОСТИ (0 – 1000) (ЗАДАНИЕ 39)':^66} ║")
+    print(f"╠{border}╣")
+    print(f"║ 1. Характеристики ({stats_sum} оч.):       {report['breakdown']['stats_score']:>6} / 350.0 б.             ║")
+    print(f"║ 2. Навыки и База знаний ({avg_skill:.0f}%/{avg_kb:.0f}%): {report['breakdown']['skills_score']:>6} / 350.0 б.             ║")
+    print(f"║ 3. Достижения ({unlocked_ach} из {total_ach}):         {report['breakdown']['achievements_score']:>6} / 150.0 б.             ║")
+    print(f"║ 4. Уровень ({student.level}) и потенциал ({student.genius_potential}/15): {report['breakdown']['level_and_potential_score']:>6} / 150.0 б.             ║")
+    print(f"╠{border}╣")
+    print(f"║ ИТОГОВЫЙ ИНДЕКС ГЕНИАЛЬНОСТИ: {f'{genius_index} / 1000':<35} ║")
+    print(f"║ ИТОГОВЫЙ ТИТУЛ:               {rank:<35} ║")
+    print(f"╚{border}╝")
+
+    if save_report and os.path.exists("data/final_project.json"):
+        with open("data/final_project.json", "r", encoding="utf-8") as f:
+            proj = json.load(f)
+        proj["genius_index"] = genius_index
+        proj["genius_rank_final"] = rank
+        proj["index_breakdown"] = report["breakdown"]
+        with open("data/final_project.json", "w", encoding="utf-8") as f:
+            json.dump(proj, f, ensure_ascii=False, indent=4)
+
+    return report
+
+
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    result = defend_final_project(student, test_answers=[1, 1, 1, 1])
+    arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
+    res = calculate_genius_index(student, arsenal)
+    student.add_diary_entry(f"Рассчитан Индекс Гениальности: {res['genius_index']}/1000 ({res['rank']})")
     student.save_to_json("data/student_profile.json")
