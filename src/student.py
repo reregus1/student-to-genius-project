@@ -2,8 +2,10 @@ from datetime import datetime
 import json
 import os
 import random
+from unittest.mock import patch
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.patches as patches
 
 
 # Список достижений с условиями проверки (Задание 7)
@@ -40,24 +42,321 @@ ACHIEVEMENTS_LIST = [
     }
 ]
 
+# Пул случайных событий дня (Задание 10)
+DAILY_EVENTS = [
+    {
+        "text": "Вы нашли редкую книгу по алгоритмам в библиотеке",
+        "changes": {"Интеллект": +2}
+    },
+    {
+        "text": "Вы проспали утреннюю лекцию",
+        "changes": {"Упорство": -1, "Интеллект": -1}
+    },
+    {
+        "text": "Посетили вечерний хакатон и придумали крутую идею",
+        "changes": {"Креативность": +2, "Упорство": +1}
+    },
+    {
+        "text": "Весь день провели в соцсетях вместо подготовки",
+        "changes": {"Упорство": -2}
+    },
+    {
+        "text": "Помогли одногруппнику разобраться со сложной темой",
+        "changes": {"Интеллект": +1, "Креативность": +1}
+    },
+    {
+        "text": "Сдали сложную лабораторную работу с первого раза",
+        "changes": {"Упорство": +2}
+    },
+    {
+        "text": "Словили творческий кризис перед дедлайном",
+        "changes": {"Креативность": -1}
+    }
+]
+
+# Специализации и коэффициенты получения опыта (Задание 11)
+SPECIALIZATIONS = {
+    "Программист": {
+        "description": "Фокус на разработке кода и алгоритмах",
+        "multipliers": {
+            "Интеллект": 1.3,
+            "Креативность": 1.0,
+            "Упорство": 1.2
+        }
+    },
+    "Дизайнер": {
+        "description": "Фокус на визуале, UX и нестандартных идеях",
+        "multipliers": {
+            "Интеллект": 1.0,
+            "Креативность": 1.4,
+            "Упорство": 1.1
+        }
+    },
+    "Аналитик": {
+        "description": "Фокус на данных, логике и исследованиях",
+        "multipliers": {
+            "Интеллект": 1.4,
+            "Креативность": 0.9,
+            "Упорство": 1.2
+        }
+    }
+}
+
+# 5 вопросов теста на профпригодность и потенциал гения (Задание 13)
+APTITUDE_QUESTIONS = [
+    {
+        "question": "1. Как вы действуете, столкнувшись со сложной незнакомой задачей?",
+        "options": [
+            ("Ищу готовое решение по шаблону", 1),
+            ("Разбиваю задачу на подзадачи и ищу закономерности", 3),
+            ("Пробую разные варианты наугад, пока не сработает", 2)
+        ]
+    },
+    {
+        "question": "2. Что для вас важнее при работе над учебным проектом?",
+        "options": [
+            ("Просто сдать работу вовремя без лишних усилий", 1),
+            ("Сделать чистую архитектуру и оптимизировать алгоритмы", 3),
+            ("Придумать оригинальную подачу и нестандартный интерфейс", 2)
+        ]
+    },
+    {
+        "question": "3. Как вы относитесь к ошибкам и багам в коде?",
+        "options": [
+            ("Расстраиваюсь и откладываю задачу на потом", 1),
+            ("Анализирую логи и нахожу первопричину", 3),
+            ("Спрашиваю подсказку у коллег или нейросети", 2)
+        ]
+    },
+    {
+        "question": "4. Как вы предпочитаете изучать новые технологии?",
+        "options": [
+            ("Смотрю короткие обзоры без практики", 1),
+            ("Читаю документацию и сразу пишу пет-проект", 3),
+            ("Прохожу интерактивные тренажёры по шагам", 2)
+        ]
+    },
+    {
+        "question": "5. Сколько времени вы готовы уделять сложной головоломке?",
+        "options": [
+            ("Не больше 10 минут, потом теряю интерес", 1),
+            ("Буду разбираться до победного, пока не найду лучшее решение", 3),
+            ("Попробую пару подходов и сделаю перерыв", 2)
+        ]
+    }
+]
+
+
+def safe_int_input(prompt: str, min_val: int = None, max_val: int = None) -> int:
+    """Безопасный ввод целого числа с проверкой через try/except и циклом валидации (Задание 16)."""
+    while True:
+        raw = input(prompt).strip()
+        try:
+            value = int(raw)
+        except ValueError:
+            print(f"❌ Ошибка ввода: '{raw}' не является целым числом. Попробуйте снова.")
+            continue
+
+        if min_val is not None and value < min_val:
+            print(f"⚠️ Значение не может быть меньше {min_val}. Попробуйте снова.")
+            continue
+        if max_val is not None and value > max_val:
+            print(f"⚠️ Значение не может быть больше {max_val}. Попробуйте снова.")
+            continue
+
+        return value
+
 
 class Student:
-    def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
+    def __init__(
+        self,
+        name: str,
+        age: int,
+        intelligence: int = 10,
+        creativity: int = 10,
+        perseverance: int = 10,
+        log_path: str = "data/game_log.txt"
+    ):
         self.name = name
         self.age = age
         self.level = 1
         self.xp = 0
         self.talent = "Не определён"
+        self.specialization = "Не выбрана"
+        self.xp_multipliers = {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0}
+        self.genius_potential = 0
+        self.genius_rank = "Не определён"
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
             "Упорство": perseverance
         }
+        self.statuses = []
         self.achievements = []
         self.diary = []
+        self.log_path = log_path
+        self.update_statuses(silent=True)
+
+    def log_event(self, message: str):
+        """Автоматически записывает событие или изменение характеристик в game_log.txt (Задание 17)."""
+        os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        line = f"[{timestamp}] [{self.name}] {message}\n"
+        with open(self.log_path, "a", encoding="utf-8") as f:
+            f.write(line)
+
+    def _change_stat(self, stat_name: str, delta: int, reason: str = ""):
+        """Изменяет характеристику, не опуская её ниже 0, и сразу логирует изменение."""
+        if delta == 0:
+            return
+        old_val = self.stats[stat_name]
+        new_val = max(0, old_val + delta)
+        self.stats[stat_name] = new_val
+        sign = "+" if delta > 0 else ""
+        reason_str = f" | Причина: {reason}" if reason else ""
+        self.log_event(f"ИЗМЕНЕНИЕ СТАТА: {stat_name} {old_val} -> {new_val} ({sign}{delta}){reason_str}")
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
+
+    def update_statuses(self, silent: bool = False) -> list:
+        """Обновляет статусы штрафов и бонусов в зависимости от характеристик (Задание 14)."""
+        new_statuses = []
+
+        if self.stats["Упорство"] < 5:
+            new_statuses.append("Выгорание")
+        if self.stats["Интеллект"] > 20:
+            new_statuses.append("Одаренный")
+
+        for st in new_statuses:
+            if st not in self.statuses:
+                self.log_event(f"СТАТУС ПОЛУЧЕН: «{st}» (Упорство={self.stats['Упорство']}, Интеллект={self.stats['Интеллект']})")
+                if not silent:
+                    if st == "Выгорание":
+                        print("⚠️ ВНИМАНИЕ! Упорство упало ниже 5 — получен статус «Выгорание» (весь опыт делится на 2)!")
+                    elif st == "Одаренный":
+                        print("🌟 БОНУС! Интеллект превысил 20 — получен статус «Одаренный» (+25% к опыту)!")
+
+        for old_st in self.statuses:
+            if old_st not in new_statuses:
+                self.log_event(f"СТАТУС СНЯТ: «{old_st}»")
+                if not silent:
+                    print(f"✅ Статус «{old_st}» снят.")
+
+        self.statuses = new_statuses
+        return self.statuses
+
+    def take_aptitude_test(self, test_answers: list = None) -> int:
+        """Проводит тест на профпригодность из 5 вопросов с валидацией ввода (Задания 13, 16)."""
+        print("\n🧠 === ТЕСТ НА ПРОФПРИГОДНОСТЬ И ПОТЕНЦИАЛ ГЕНИЯ ===")
+        total_score = 0
+
+        for idx, item in enumerate(APTITUDE_QUESTIONS):
+            print(f"\n{item['question']}")
+            for opt_num, (opt_text, _) in enumerate(item["options"], 1):
+                print(f"   {opt_num}) {opt_text}")
+
+            if test_answers is not None and idx < len(test_answers):
+                choice = test_answers[idx]
+                print(f"Выбран ответ: {choice}")
+            else:
+                choice = safe_int_input("Ваш выбор (1-3): ", min_val=1, max_val=len(item["options"]))
+
+            points = item["options"][choice - 1][1]
+            total_score += points
+
+        self.genius_potential = total_score
+
+        if total_score >= 13:
+            self.genius_rank = "Скрытый гений (высочайший потенциал)"
+        elif total_score >= 9:
+            self.genius_rank = "Перспективный талант (уверенный рост)"
+        else:
+            self.genius_rank = "Начинающий исследователь (базовый уровень)"
+
+        print(f"\n📊 Результат теста: {self.genius_potential} / 15 баллов.")
+        print(f"🌟 Определён потенциал: {self.genius_rank}")
+        self.log_event(f"СОБЫТИЕ: Пройден тест на профпригодность ({self.genius_potential}/15 — {self.genius_rank})")
+        self.add_diary_entry(f"Пройден тест на профпригодность: {self.genius_potential}/15 ({self.genius_rank})")
+        return total_score
+
+    def choose_specialization(self, spec_name: str) -> bool:
+        """Устанавливает специализацию студента и обновляет коэффициенты XP (Задание 11)."""
+        if spec_name not in SPECIALIZATIONS:
+            print(f"❌ Неизвестная специализация: {spec_name}. Доступны: {', '.join(SPECIALIZATIONS.keys())}")
+            return False
+
+        self.specialization = spec_name
+        self.xp_multipliers = SPECIALIZATIONS[spec_name]["multipliers"].copy()
+        mult_str = ", ".join([f"{k}: x{v}" for k, v in self.xp_multipliers.items()])
+        print(f"🎓 Выбрана специализация: {self.specialization} ({SPECIALIZATIONS[spec_name]['description']})")
+        print(f"📈 Коэффициенты опыта: {mult_str}")
+        self.log_event(f"СОБЫТИЕ: Выбрана специализация «{self.specialization}» ({mult_str})")
+        self.add_diary_entry(f"Выбрана специализация «{self.specialization}» ({mult_str})")
+        return True
+
+    def gain_xp(self, base_xp: int, category: str = "Интеллект"):
+        """Начисляет опыт с учётом специализации, штрафа «Выгорание» и бонуса «Одаренный»."""
+        self.update_statuses(silent=True)
+        mult = self.xp_multipliers.get(category, 1.0)
+        earned_xp = base_xp * mult
+        notes = [f"база {base_xp} × {mult}"]
+
+        if "Одаренный" in self.statuses:
+            earned_xp *= 1.25
+            notes.append("бонус «Одаренный» ×1.25")
+
+        if "Выгорание" in self.statuses:
+            earned_xp /= 2
+            notes.append("штраф «Выгорание» ÷2")
+
+        earned_xp = round(earned_xp)
+        self.xp += earned_xp
+        print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
+        self.log_event(f"ОПЫТ: +{earned_xp} XP ({', '.join(notes)}), текущий прогресс {self.xp}/{self.xp_to_next_level()} XP")
+
+        while self.xp >= self.xp_to_next_level():
+            self.xp -= self.xp_to_next_level()
+            self.level += 1
+            print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
+            self.log_event(f"УРОВЕНЬ ПОВЫШЕН: достигнут уровень {self.level}")
+            self.add_diary_entry(f"Достигнут {self.level} уровень!")
+
+    def play_guess_number(self, max_num: int = 20, max_attempts: int = 4, test_guesses: list = None) -> bool:
+        """Мини-игра 'Угадай число' с циклом while и защитой ввода (Задания 12, 16)."""
+        secret = random.randint(1, max_num)
+        attempts = 0
+        print(f"\n🎮 Мини-игра «Угадай число» от 1 до {max_num}! У вас {max_attempts} попыток.")
+
+        while attempts < max_attempts:
+            if test_guesses is not None and attempts < len(test_guesses):
+                guess = test_guesses[attempts]
+                print(f"Попытка {attempts + 1}/{max_attempts}: {guess}")
+            else:
+                guess = safe_int_input(
+                    f"Попытка {attempts + 1}/{max_attempts}. Введите число (1-{max_num}): ",
+                    min_val=1,
+                    max_val=max_num
+                )
+
+            attempts += 1
+
+            if guess == secret:
+                print(f"🎯 Поздравляем! Вы угадали число {secret} за {attempts} попыток!")
+                self.log_event(f"СОБЫТИЕ: Победа в мини-игре «Угадай число» (попыток: {attempts})")
+                self.gain_xp(40, category="Интеллект")
+                self.add_diary_entry("Победа в мини-игре «Угадай число» (+опыт)")
+                return True
+            elif guess < secret:
+                print("🔼 Загаданное число больше.")
+            else:
+                print("🔽 Загаданное число меньше.")
+
+        self._change_stat("Упорство", -1, reason="Поражение в мини-игре «Угадай число»")
+        print(f"💥 Попытки закончились! Было загадано число {secret}. Упорство -1 (теперь {self.stats['Упорство']}).")
+        self.update_statuses()
+        self.add_diary_entry("Поражение в мини-игре «Угадай число» (Упорство -1)")
+        return False
 
     def add_diary_entry(self, event: str, date_str: str = None):
         """Добавляет строковую запись с датой и событием в дневник студента (Задание 8)."""
@@ -90,18 +389,16 @@ class Student:
         elif total > limit:
             print(f"❌ Ошибка: превышен лимит очков! Вы пытаетесь распределить {total} из {limit}.")
             return False
-        elif total < limit:
-            remaining = limit - total
-            self.stats["Интеллект"] += intelligence
-            self.stats["Креативность"] += creativity
-            self.stats["Упорство"] += perseverance
-            print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), осталось: {remaining}.")
-            return True
         else:
-            self.stats["Интеллект"] += intelligence
-            self.stats["Креативность"] += creativity
-            self.stats["Упорство"] += perseverance
-            print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
+            self._change_stat("Интеллект", intelligence, reason="Распределение стартовых очков")
+            self._change_stat("Креативность", creativity, reason="Распределение стартовых очков")
+            self._change_stat("Упорство", perseverance, reason="Распределение стартовых очков")
+            self.update_statuses()
+            if total < limit:
+                remaining = limit - total
+                print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), осталось: {remaining}.")
+            else:
+                print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
             return True
 
     def apply_random_talent(self):
@@ -117,11 +414,31 @@ class Student:
 
         talent_name, bonuses = random.choice(talents_pool)
         self.talent = talent_name
+        self.log_event(f"СОБЫТИЕ: Получен стартовый талант «{self.talent}»")
 
         for stat, bonus in bonuses.items():
-            self.stats[stat] += bonus
+            self._change_stat(stat, bonus, reason=f"Талант «{talent_name}»")
 
         print(f"🎲 Выпал стартовый талант: {self.talent}!")
+        self.update_statuses()
+
+    def trigger_daily_event(self) -> dict:
+        """Генерирует случайное событие дня и изменяет характеристики студента (Задание 10)."""
+        event = random.choice(DAILY_EVENTS)
+        changes_desc = []
+
+        self.log_event(f"СОБЫТИЕ ДНЯ: {event['text']}")
+        for stat, delta in event["changes"].items():
+            self._change_stat(stat, delta, reason=f"Событие дня: {event['text']}")
+            sign = "+" if delta > 0 else ""
+            changes_desc.append(f"{stat} {sign}{delta}")
+
+        summary = f"Событие дня: {event['text']} ({', '.join(changes_desc)})"
+        print(f"⚡ {summary}")
+        self.update_statuses()
+        self.add_diary_entry(summary)
+        self.check_achievements()
+        return event
 
     def check_achievements(self) -> list:
         """Проверяет условия достижений и добавляет новые в профиль студента."""
@@ -132,6 +449,7 @@ class Student:
                 self.achievements.append(title)
                 newly_unlocked.append(title)
                 print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
+                self.log_event(f"ДОСТИЖЕНИЕ: Открыта ачивка «{title}» ({ach['description']})")
 
         if not newly_unlocked:
             print("ℹ️ Новых достижений пока не открыто.")
@@ -172,14 +490,20 @@ class Student:
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
 
     def save_to_json(self, filepath: str = "data/student_profile.json"):
-        """Сохраняет профиль студента (включая достижения и дневник) в JSON-файл."""
+        """Сохраняет профиль студента в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        self.update_statuses(silent=True)
         data = {
             "name": self.name,
             "age": self.age,
             "level": self.level,
             "xp": self.xp,
             "talent": self.talent,
+            "specialization": self.specialization,
+            "xp_multipliers": self.xp_multipliers,
+            "genius_potential": self.genius_potential,
+            "genius_rank": self.genius_rank,
+            "statuses": self.statuses,
             "stats": self.stats,
             "achievements": self.achievements,
             "diary": self.diary
@@ -207,19 +531,32 @@ class Student:
         student.level = data.get("level", 1)
         student.xp = data.get("xp", 0)
         student.talent = data.get("talent", "Не определён")
+        student.specialization = data.get("specialization", "Не выбрана")
+        student.xp_multipliers = data.get("xp_multipliers", {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0})
+        student.genius_potential = data.get("genius_potential", 0)
+        student.genius_rank = data.get("genius_rank", "Не определён")
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
+        student.update_statuses(silent=True)
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
 
     def show_profile(self):
+        self.update_statuses(silent=True)
         border = "═" * 54
         ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
+        status_text = ", ".join(self.statuses) if self.statuses else "Норма (без штрафов)"
+        mult_text = ", ".join([f"{k[:3]}. x{v}" for k, v in self.xp_multipliers.items()])
+        pot_text = f"{self.genius_potential}/15 — {self.genius_rank}" if self.genius_potential else "Не пройден"
         print(f"╔{border}╗")
         print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^52} ║")
         print(f"╠{border}╣")
         print(f"║ Имя:          {self.name:<38} ║")
         print(f"║ Возраст:      {self.age:<38} ║")
+        print(f"║ Специализ.:   {self.specialization:<38} ║")
+        print(f"║ Множители XP: {mult_text:<38} ║")
+        print(f"║ Статусы:      {status_text:<38} ║")
+        print(f"║ Потенциал:    {pot_text:<38} ║")
         print(f"║ Уровень:      {self.level:<38} ║")
         print(f"║ Опыт (XP):    {f'{self.xp} / {self.xp_to_next_level()}':<38} ║")
         print(f"║ Талант:       {self.talent:<38} ║")
@@ -233,6 +570,99 @@ class Student:
         print(f"╠{border}╣")
         print(f"║ {ach_text:<52} ║")
         print(f"╚{border}╝")
+
+
+def interactive_allocation(student: Student, limit: int = 10):
+    """Интерактивное распределение стартовых очков с циклом валидации (Задания 3, 16)."""
+    while True:
+        print(f"\nУ вас есть {limit} стартовых очков.")
+        intel = safe_int_input("Сколько очков добавить в Интеллект? ", min_val=0, max_val=limit)
+        creat = safe_int_input("Сколько очков добавить в Креативность? ", min_val=0, max_val=limit)
+        persev = safe_int_input("Сколько очков добавить в Упорство? ", min_val=0, max_val=limit)
+
+        if student.allocate_points(intel, creat, persev, limit=limit):
+            break
+        print("🔄 Повторите распределение очков так, чтобы сумма не превышала лимит.")
+
+
+def specialization_menu(student: Student):
+    """Интерактивное меню выбора специализации с циклом валидации (Задания 11, 16)."""
+    options = list(SPECIALIZATIONS.keys())
+    print("\n=== ВЫБОР СПЕЦИАЛИЗАЦИИ ===")
+    for idx, name in enumerate(options, 1):
+        mults = SPECIALIZATIONS[name]["multipliers"]
+        print(f"{idx}. {name} — {SPECIALIZATIONS[name]['description']} (Множители: {mults})")
+
+    choice = safe_int_input("Введите номер специализации (1-3): ", min_val=1, max_val=len(options))
+    student.choose_specialization(options[choice - 1])
+
+
+def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
+    """Строит граф дерева решений выбора специализации строго в оттенках серого (Задание 15)."""
+    fig, ax = plt.subplots(figsize=(11, 7), facecolor="#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    def draw_node(x, y, w, h, text, bg_color="#F0F0F0", text_color="#111111", border_color="#222222", lw=1.6, fontsize=9.5):
+        box = patches.FancyBboxPatch(
+            (x - w / 2, y - h / 2), w, h,
+            boxstyle="round,pad=0.015,rounding_size=0.02",
+            facecolor=bg_color, edgecolor=border_color, linewidth=lw
+        )
+        ax.add_patch(box)
+        ax.text(x, y, text, ha="center", va="center", color=text_color, fontsize=fontsize, fontweight="bold")
+
+    def draw_arrow(x1, y1, x2, y2, label=""):
+        ax.annotate(
+            "", xy=(x2, y2), xytext=(x1, y1),
+            arrowprops=dict(arrowstyle="-|>", color="#333333", lw=1.6, shrinkA=0, shrinkB=0)
+        )
+        if label:
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            ax.text(mx, my, label, ha="center", va="center", fontsize=8.5, color="#111111",
+                    bbox=dict(boxstyle="round,pad=0.15", facecolor="#FFFFFF", edgecolor="#BDBDBD", lw=0.8))
+
+    ax.text(0.5, 0.96, "Дерево решений: Выбор специализации студента", ha="center", va="center",
+            fontsize=14, fontweight="bold", color="#111111")
+
+    draw_node(0.5, 0.86, 0.34, 0.075, "СТАРТ: Склонности и интересы\nстудента", bg_color="#222222", text_color="#FFFFFF", fontsize=10)
+
+    xs = [0.18, 0.50, 0.82]
+    q_texts = [
+        "Нравится писать код\nи решать алгоритмы?",
+        "Тянет к визуалу,\nUX и творчеству?",
+        "Интересны данные,\nлогика и статистика?"
+    ]
+    edge_labels = ["Путь кода", "Путь дизайна", "Путь данных"]
+
+    for x, q_txt, e_lbl in zip(xs, q_texts, edge_labels):
+        draw_arrow(0.5, 0.815, x, 0.705, e_lbl)
+        draw_node(x, 0.65, 0.25, 0.08, q_txt, bg_color="#EAEAEA", text_color="#111111")
+
+    act_texts = [
+        "Выбор: Разработка ПО\nи архитектура систем",
+        "Выбор: Прототипирование\nи визуальный стиль",
+        "Выбор: Исследования,\nметрики и модели"
+    ]
+    for x, a_txt in zip(xs, act_texts):
+        draw_arrow(x, 0.595, x, 0.485, "Да")
+        draw_node(x, 0.43, 0.25, 0.08, a_txt, bg_color="#D6D6D6", text_color="#111111")
+
+    spec_texts = [
+        "СПЕЦИАЛИЗАЦИЯ:\nПРОГРАММИСТ\nИнт. ×1.3 | Упор. ×1.2",
+        "СПЕЦИАЛИЗАЦИЯ:\nДИЗАЙНЕР\nКреат. ×1.4 | Упор. ×1.1",
+        "СПЕЦИАЛИЗАЦИЯ:\nАНАЛИТИК\nИнт. ×1.4 | Упор. ×1.2"
+    ]
+    for x, s_txt in zip(xs, spec_texts):
+        draw_arrow(x, 0.375, x, 0.245, "Итог")
+        draw_node(x, 0.17, 0.26, 0.115, s_txt, bg_color="#3A3A3A", text_color="#FFFFFF", border_color="#111111", lw=2.0, fontsize=9.5)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+    plt.close(fig)
+    print(f"🌳 Граф дерева решений (grayscale) сохранён в {save_path}")
 
 
 def calculate_xp(level: int) -> int:
@@ -252,20 +682,8 @@ def show_xp_table(max_level: int = 10):
 
 
 if __name__ == "__main__":
-    student = Student(name="Алексей", age=19)
-    student.allocate_points(4, 3, 3)
-    student.apply_random_talent()
-    student.check_achievements()
-
-    print("\n--- Записи в дневник (Задание 8) ---")
-    student.add_diary_entry("Поступил в университет и создал профиль.", "2026-12-10 09:00")
-    student.add_diary_entry("Распределил первые 10 очков навыков.", "2026-12-11 14:20")
-    student.add_diary_entry("Открыл врождённый талант.", "2026-12-12 16:45")
-    student.add_diary_entry("Изучил основы Python и структур данных.", "2026-12-14 11:10")
-    student.add_diary_entry("Настроил сохранение прогресса в JSON.", "2026-12-15 18:30")
-    student.add_diary_entry("Получил первые достижения в системе.", "2026-12-16 20:15")
-    student.add_diary_entry("Запустил дневник студента.")
-
-    print()
-    student.show_recent_diary(5)
+    student = Student.load_from_json("data/student_profile.json")
+    print("\n--- Тест автоматического логирования в data/game_log.txt (Задание 17) ---")
+    student.trigger_daily_event()
+    student.gain_xp(60, category="Интеллект")
     student.save_to_json("data/student_profile.json")
