@@ -49,6 +49,11 @@ ACHIEVEMENTS_LIST = [
         "title": "Мастер навыка",
         "description": "Хотя бы один навык прокачан до 100%",
         "condition": lambda s: any(v >= 100 for v in s.skills.values())
+    },
+    {
+        "title": "Ученик мастера",
+        "description": "Найден личный ментор (ускорение навыков ×2)",
+        "condition": lambda s: s.mentor != "Нет ментора"
     }
 ]
 
@@ -165,6 +170,14 @@ SKILLS_CATALOG = [
     {"name": "Тайм-менеджмент и фокус", "category": "Упорство", "difficulty": 1, "xp_reward": 50}
 ]
 
+# Пул менторов для случайной встречи (Задание 22)
+MENTORS_POOL = [
+    "Архитектор ПО (Senior Python Developer)",
+    "Тимлид алгоритмической команды",
+    "Ведущий исследователь Data Science",
+    "Профессор кафедры компьютерных наук"
+]
+
 
 def safe_int_input(prompt: str, min_val: int = None, max_val: int = None) -> int:
     """Безопасный ввод целого числа с проверкой через try/except и циклом валидации (Задание 16)."""
@@ -205,6 +218,8 @@ class Student:
         self.xp_multipliers = {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0}
         self.genius_potential = 0
         self.genius_rank = "Не определён"
+        self.mentor = "Нет ментора"
+        self.skill_speed_multiplier = 1.0
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
@@ -267,8 +282,35 @@ class Student:
         self.statuses = new_statuses
         return self.statuses
 
+    def find_mentor(self, max_attempts: int = 6, chance: float = 0.45) -> bool:
+        """Цикл с условием для случайной встречи с ментором, ускоряющим навыки в 2 раза (Задание 22)."""
+        print("\n🧭 === ПОИСК МЕНТОРА НА ПРОФИЛЬНОМ МИТАПЕ ===")
+        attempts = 0
+        mentor_found = False
+
+        while attempts < max_attempts and not mentor_found:
+            attempts += 1
+            roll = random.random()
+            if roll <= chance:
+                mentor_found = True
+                self.mentor = random.choice(MENTORS_POOL)
+                self.skill_speed_multiplier = 2.0
+                print(f"🤝 Попытка #{attempts}: Удача! Вы познакомились с ментором — {self.mentor}!")
+                print("⚡ Бонус ментора активен: скорость изучения всех навыков увеличена в 2 раза (×2.0)!")
+                self.log_event(f"МЕНТОР: Встречен ментор «{self.mentor}» на попытке #{attempts} (ускорение навыков ×2)")
+                self.add_diary_entry(f"Встречен ментор: {self.mentor} (изучение навыков ×2)")
+                self.check_achievements()
+            else:
+                print(f"🔍 Попытка #{attempts}/{max_attempts}: Пока подходящего наставника не встретилось, продолжаем поиск...")
+
+        if not mentor_found:
+            print("ℹ️ В этот раз ментора встретить не удалось. Попробуйте заглянуть на следующий митап!")
+            self.log_event(f"МЕНТОР: Поиск завершён без результата после {attempts} попыток")
+
+        return mentor_found
+
     def train_skill(self, skill_name: str, hours_per_session: int = 2) -> int:
-        """В цикле прокачивает выбранный навык от текущего уровня до 100% (Задание 21)."""
+        """В цикле прокачивает выбранный навык от текущего уровня до 100% с учётом ментора (Задания 21, 22)."""
         skill_meta = next((item for item in SKILLS_CATALOG if item["name"] == skill_name), None)
         if skill_meta is None:
             available = ", ".join([s["name"] for s in SKILLS_CATALOG])
@@ -283,7 +325,8 @@ class Student:
             print(f"✅ Навык «{skill_name}» уже полностью изучен (100/100)!")
             return 0
 
-        print(f"\n📖 === ИЗУЧЕНИЕ НАВЫКА: «{skill_name}» (Старт: {current}/100) ===")
+        mentor_note = f" | Ментор: {self.mentor} (скорость ×{self.skill_speed_multiplier:.0f})" if self.skill_speed_multiplier > 1.0 else ""
+        print(f"\n📖 === ИЗУЧЕНИЕ НАВЫКА: «{skill_name}» (Старт: {current}/100{mentor_note}) ===")
         difficulty = skill_meta["difficulty"]
         category = skill_meta["category"]
         stat_bonus = max(1, self.stats.get(category, 10) // 6)
@@ -294,9 +337,9 @@ class Student:
         while self.skills[skill_name] < 100:
             sessions += 1
             total_hours += hours_per_session
-            # Прирост навыка за учебную сессию зависит от сложности и профильной характеристики
             base_gain = max(6, round((14 + stat_bonus) / difficulty))
-            gain = min(100 - self.skills[skill_name], base_gain + random.randint(0, 4))
+            raw_gain = (base_gain + random.randint(0, 4)) * self.skill_speed_multiplier
+            gain = min(100 - self.skills[skill_name], round(raw_gain))
             self.skills[skill_name] += gain
 
             bar_len = self.skills[skill_name] // 5
@@ -304,7 +347,7 @@ class Student:
             print(f"   Сессия #{sessions:>2} (+{hours_per_session} ч.): [{bar}] {self.skills[skill_name]:>3}/100 (+{gain}%)")
 
         print(f"🎓 Навык «{skill_name}» полностью освоен (100/100) за {sessions} сессий ({total_hours} уч. часов)!")
-        self.log_event(f"НАВЫК ОСВОЕН: «{skill_name}» (100/100 за {total_hours} часов)")
+        self.log_event(f"НАВЫК ОСВОЕН: «{skill_name}» (100/100 за {total_hours} часов, множитель ×{self.skill_speed_multiplier})")
         self.gain_xp(skill_meta["xp_reward"], category=category)
         self.add_diary_entry(f"Изучен навык «{skill_name}» на 100% ({total_hours} ч.)")
         self.check_achievements()
@@ -703,6 +746,8 @@ class Student:
             "xp_multipliers": self.xp_multipliers,
             "genius_potential": self.genius_potential,
             "genius_rank": self.genius_rank,
+            "mentor": self.mentor,
+            "skill_speed_multiplier": self.skill_speed_multiplier,
             "statuses": self.statuses,
             "stats": self.stats,
             "skills": self.skills,
@@ -737,6 +782,8 @@ class Student:
         student.xp_multipliers = data.get("xp_multipliers", {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0})
         student.genius_potential = data.get("genius_potential", 0)
         student.genius_rank = data.get("genius_rank", "Не определён")
+        student.mentor = data.get("mentor", "Нет ментора")
+        student.skill_speed_multiplier = data.get("skill_speed_multiplier", 1.0)
         saved_skills = data.get("skills", {})
         student.skills.update(saved_skills)
         student.achievements = data.get("achievements", [])
@@ -759,6 +806,7 @@ class Student:
         print(f"║ Имя:          {self.name:<38} ║")
         print(f"║ Возраст:      {self.age:<38} ║")
         print(f"║ Специализ.:   {self.specialization:<38} ║")
+        print(f"║ Ментор:       {self.mentor:<38} ║")
         print(f"║ Множители XP: {mult_text:<38} ║")
         print(f"║ Статусы:      {status_text:<38} ║")
         print(f"║ Потенциал:    {pot_text:<38} ║")
@@ -888,7 +936,12 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    student.train_skill("Python и ООП")
+    # Ищем ментора в цикле while (если с 1-й попытки не повезёт, повторяем поиск)
+    while not student.find_mentor(max_attempts=5, chance=0.5):
+        pass
+
+    # Ускоренно (в 2 раза быстрее) изучаем навык с ментором
+    student.train_skill("Алгоритмы и структуры данных")
     print()
     student.show_skills()
     student.save_to_json("data/student_profile.json")
