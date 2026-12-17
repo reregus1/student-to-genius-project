@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import os
 import random
@@ -53,9 +54,31 @@ class Student:
             "Упорство": perseverance
         }
         self.achievements = []
+        self.diary = []
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
+
+    def add_diary_entry(self, event: str, date_str: str = None):
+        """Добавляет строковую запись с датой и событием в дневник студента (Задание 8)."""
+        if date_str is None:
+            date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        entry = f"[{date_str}] {event}"
+        self.diary.append(entry)
+        print(f"📝 Запись в дневник: {entry}")
+
+    def show_recent_diary(self, count: int = 5):
+        """Выводит последние N записей из дневника студента."""
+        border = "═" * 54
+        print(f"╔{border}╗")
+        print(f"║ {f'ДНЕВНИК СТУДЕНТА (ПОСЛЕДНИЕ {count} ЗАПИСЕЙ)':^52} ║")
+        print(f"╠{border}╣")
+        if not self.diary:
+            print(f"║ {'Записей пока нет.':<52} ║")
+        else:
+            for entry in self.diary[-count:]:
+                print(f"║ {entry:<52} ║")
+        print(f"╚{border}╝")
 
     def allocate_points(self, intelligence: int, creativity: int, perseverance: int, limit: int = 10) -> bool:
         """Распределяет стартовые очки по характеристикам с проверкой лимита (ветвления)."""
@@ -149,7 +172,7 @@ class Student:
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
 
     def save_to_json(self, filepath: str = "data/student_profile.json"):
-        """Сохраняет профиль студента (включая достижения) в JSON-файл."""
+        """Сохраняет профиль студента (включая достижения и дневник) в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         data = {
             "name": self.name,
@@ -158,7 +181,8 @@ class Student:
             "xp": self.xp,
             "talent": self.talent,
             "stats": self.stats,
-            "achievements": self.achievements
+            "achievements": self.achievements,
+            "diary": self.diary
         }
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
@@ -184,6 +208,7 @@ class Student:
         student.xp = data.get("xp", 0)
         student.talent = data.get("talent", "Не определён")
         student.achievements = data.get("achievements", [])
+        student.diary = data.get("diary", [])
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
 
@@ -230,8 +255,17 @@ if __name__ == "__main__":
     student = Student(name="Алексей", age=19)
     student.allocate_points(4, 3, 3)
     student.apply_random_talent()
-    print("\n--- Проверка достижений ---")
     student.check_achievements()
-    student.save_to_json("data/student_profile.json")
+
+    print("\n--- Записи в дневник (Задание 8) ---")
+    student.add_diary_entry("Поступил в университет и создал профиль.", "2026-12-10 09:00")
+    student.add_diary_entry("Распределил первые 10 очков навыков.", "2026-12-11 14:20")
+    student.add_diary_entry("Открыл врождённый талант.", "2026-12-12 16:45")
+    student.add_diary_entry("Изучил основы Python и структур данных.", "2026-12-14 11:10")
+    student.add_diary_entry("Настроил сохранение прогресса в JSON.", "2026-12-15 18:30")
+    student.add_diary_entry("Получил первые достижения в системе.", "2026-12-16 20:15")
+    student.add_diary_entry("Запустил дневник студента.")
+
     print()
-    student.show_profile()
+    student.show_recent_diary(5)
+    student.save_to_json("data/student_profile.json")
