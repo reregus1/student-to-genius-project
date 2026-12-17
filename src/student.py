@@ -100,6 +100,50 @@ SPECIALIZATIONS = {
     }
 }
 
+# 5 вопросов теста на профпригодность и потенциал гения (Задание 13)
+APTITUDE_QUESTIONS = [
+    {
+        "question": "1. Как вы действуете, столкнувшись со сложной незнакомой задачей?",
+        "options": [
+            ("Ищу готовое решение по шаблону", 1),
+            ("Разбиваю задачу на подзадачи и ищу закономерности", 3),
+            ("Пробую разные варианты наугад, пока не сработает", 2)
+        ]
+    },
+    {
+        "question": "2. Что для вас важнее при работе над учебным проектом?",
+        "options": [
+            ("Просто сдать работу вовремя без лишних усилий", 1),
+            ("Сделать чистую архитектуру и оптимизировать алгоритмы", 3),
+            ("Придумать оригинальную подачу и нестандартный интерфейс", 2)
+        ]
+    },
+    {
+        "question": "3. Как вы относитесь к ошибкам и багам в коде?",
+        "options": [
+            ("Расстраиваюсь и откладываю задачу на потом", 1),
+            ("Анализирую логи и нахожу первопричину", 3),
+            ("Спрашиваю подсказку у коллег или нейросети", 2)
+        ]
+    },
+    {
+        "question": "4. Как вы предпочитаете изучать новые технологии?",
+        "options": [
+            ("Смотрю короткие обзоры без практики", 1),
+            ("Читаю документацию и сразу пишу пет-проект", 3),
+            ("Прохожу интерактивные тренажёры по шагам", 2)
+        ]
+    },
+    {
+        "question": "5. Сколько времени вы готовы уделять сложной головоломке?",
+        "options": [
+            ("Не больше 10 минут, потом теряю интерес", 1),
+            ("Буду разбираться до победного, пока не найду лучшее решение", 3),
+            ("Попробую пару подходов и сделаю перерыв", 2)
+        ]
+    }
+]
+
 
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
@@ -110,6 +154,8 @@ class Student:
         self.talent = "Не определён"
         self.specialization = "Не выбрана"
         self.xp_multipliers = {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0}
+        self.genius_potential = 0
+        self.genius_rank = "Не определён"
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
@@ -120,6 +166,46 @@ class Student:
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
+
+    def take_aptitude_test(self, test_answers: list = None) -> int:
+        """Проводит тест на профпригодность из 5 вопросов и определяет потенциал гения (Задание 13)."""
+        print("\n🧠 === ТЕСТ НА ПРОФПРИГОДНОСТЬ И ПОТЕНЦИАЛ ГЕНИЯ ===")
+        total_score = 0
+
+        for idx, item in enumerate(APTITUDE_QUESTIONS):
+            print(f"\n{item['question']}")
+            for opt_num, (opt_text, _) in enumerate(item["options"], 1):
+                print(f"   {opt_num}) {opt_text}")
+
+            if test_answers is not None and idx < len(test_answers):
+                choice = test_answers[idx]
+                print(f"Выбран ответ: {choice}")
+            else:
+                while True:
+                    try:
+                        choice = int(input("Ваш выбор (1-3): "))
+                        if 1 <= choice <= len(item["options"]):
+                            break
+                        print("⚠️ Введите число от 1 до 3.")
+                    except ValueError:
+                        print("⚠️ Введите целое число от 1 до 3.")
+
+            points = item["options"][choice - 1][1]
+            total_score += points
+
+        self.genius_potential = total_score
+
+        if total_score >= 13:
+            self.genius_rank = "Скрытый гений (высочайший потенциал)"
+        elif total_score >= 9:
+            self.genius_rank = "Перспективный талант (уверенный рост)"
+        else:
+            self.genius_rank = "Начинающий исследователь (базовый уровень)"
+
+        print(f"\n📊 Результат теста: {self.genius_potential} / 15 баллов.")
+        print(f"🌟 Определён потенциал: {self.genius_rank}")
+        self.add_diary_entry(f"Пройден тест на профпригодность: {self.genius_potential}/15 ({self.genius_rank})")
+        return total_score
 
     def choose_specialization(self, spec_name: str) -> bool:
         """Устанавливает специализацию студента и обновляет коэффициенты XP (Задание 11)."""
@@ -177,7 +263,6 @@ class Student:
             else:
                 print("🔽 Загаданное число меньше.")
 
-        # Поражение: отнимаем 1 очко Упорства
         self.stats["Упорство"] = max(0, self.stats["Упорство"] - 1)
         print(f"💥 Попытки закончились! Было загадано число {secret}. Упорство -1 (теперь {self.stats['Упорство']}).")
         self.add_diary_entry(f"Поражение в мини-игре «Угадай число» (Упорство -1)")
@@ -323,6 +408,8 @@ class Student:
             "talent": self.talent,
             "specialization": self.specialization,
             "xp_multipliers": self.xp_multipliers,
+            "genius_potential": self.genius_potential,
+            "genius_rank": self.genius_rank,
             "stats": self.stats,
             "achievements": self.achievements,
             "diary": self.diary
@@ -352,6 +439,8 @@ class Student:
         student.talent = data.get("talent", "Не определён")
         student.specialization = data.get("specialization", "Не выбрана")
         student.xp_multipliers = data.get("xp_multipliers", {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0})
+        student.genius_potential = data.get("genius_potential", 0)
+        student.genius_rank = data.get("genius_rank", "Не определён")
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
@@ -361,6 +450,7 @@ class Student:
         border = "═" * 54
         ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
         mult_text = ", ".join([f"{k[:3]}. x{v}" for k, v in self.xp_multipliers.items()])
+        pot_text = f"{self.genius_potential}/15 — {self.genius_rank}" if self.genius_potential else "Не пройден"
         print(f"╔{border}╗")
         print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^52} ║")
         print(f"╠{border}╣")
@@ -368,6 +458,7 @@ class Student:
         print(f"║ Возраст:      {self.age:<38} ║")
         print(f"║ Специализ.:   {self.specialization:<38} ║")
         print(f"║ Множители XP: {mult_text:<38} ║")
+        print(f"║ Потенциал:    {pot_text:<38} ║")
         print(f"║ Уровень:      {self.level:<38} ║")
         print(f"║ Опыт (XP):    {f'{self.xp} / {self.xp_to_next_level()}':<38} ║")
         print(f"║ Талант:       {self.talent:<38} ║")
@@ -420,8 +511,8 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    print("\n--- Тест мини-игры «Угадай число» (Задание 12) ---")
-    student.play_guess_number(max_num=10, max_attempts=3, test_guesses=[5, 8, 3])
+    # Демонстрационный прогон 5 вопросов (ответы: 2, 2, 2, 2, 2 -> 14 баллов)
+    student.take_aptitude_test(test_answers=[2, 2, 2, 2, 2])
     print()
     student.show_profile()
     student.save_to_json("data/student_profile.json")
