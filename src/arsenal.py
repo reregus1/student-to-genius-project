@@ -61,9 +61,51 @@ def find_knowledge_gaps(knowledge_base: dict, threshold: int = 50) -> list:
     return selection_sort_skills(raw_gaps, descending=False)
 
 
+def binary_search_topic(sorted_items: list, target_topic: str) -> tuple:
+    """Бинарный поиск темы в отсортированном по алфавиту списке [(тема, уровень), ...] (Задание 31)."""
+    left = 0
+    right = len(sorted_items) - 1
+    steps = 0
+    target_lower = target_topic.strip().lower()
+
+    while left <= right:
+        steps += 1
+        mid = (left + right) // 2
+        mid_topic, mid_mastery = sorted_items[mid]
+        mid_lower = mid_topic.lower()
+
+        if mid_lower == target_lower:
+            return mid, mid_topic, mid_mastery, steps
+        elif mid_lower < target_lower:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return -1, None, None, steps
+
+
 class GeniusArsenal:
     def __init__(self, knowledge_base: dict = None):
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
+
+    def get_alphabetical_items(self) -> list:
+        """Сортирует базу знаний по алфавиту и возвращает список кортежей (тема, уровень) (Задание 31)."""
+        return sorted(self.knowledge_base.items(), key=lambda item: item[0].lower())
+
+    def search_topic(self, target_topic: str) -> dict:
+        """Выполняет бинарный поиск темы в отсортированной по алфавиту базе знаний (Задание 31)."""
+        sorted_items = self.get_alphabetical_items()
+        idx, found_topic, mastery, steps = binary_search_topic(sorted_items, target_topic)
+
+        if idx != -1:
+            print(
+                f"🔎 Бинарный поиск: тема «{found_topic}» найдена на позиции #{idx + 1} "
+                f"за {steps} шаг(ов) | Уровень владения: {mastery}%"
+            )
+            return {"found": True, "index": idx, "topic": found_topic, "mastery": mastery, "steps": steps}
+        else:
+            print(f"❌ Бинарный поиск: тема «{target_topic}» не найдена (выполнено шагов: {steps}).")
+            return {"found": False, "index": -1, "topic": target_topic, "mastery": None, "steps": steps}
 
     def sort_skills_by_mastery(self, descending: bool = True) -> list:
         """Возвращает навыки из Базы знаний, отсортированные алгоритмом выбора (Задание 30)."""
@@ -140,9 +182,14 @@ class GeniusArsenal:
 
 if __name__ == "__main__":
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    sorted_skills = arsenal.show_sorted_skills(descending=True)
+    alpha_items = arsenal.get_alphabetical_items()
+    print("📚 База знаний (первые 5 тем по алфавиту):", [t for t, _ in alpha_items[:5]])
+
+    print("\n--- Тест бинарного поиска (Задание 31) ---")
+    arsenal.search_topic("Рекурсия и динамическое программирование")
+    arsenal.search_topic("Графы и деревья")
+    arsenal.search_topic("Квантовые вычисления")
 
     student = Student.load_from_json("data/student_profile.json")
-    top_topic, top_val = sorted_skills[0]
-    student.add_diary_entry(f"Выполнена сортировка выбором по навыкам (лидер: «{top_topic}» — {top_val}%)")
+    student.add_diary_entry("Реализована сортировка базы по алфавиту и бинарный поиск тем (Задание 31)")
     student.save_to_json("data/student_profile.json")
