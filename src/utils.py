@@ -2,7 +2,6 @@
 
 import re
 
-
 def mark_task_done(task_number: int, readme_path: str = "README.md") -> bool:
     """Отмечает выполненное задание галочкой ✅ в таблице прогресса README.md.
 
@@ -16,8 +15,8 @@ def mark_task_done(task_number: int, readme_path: str = "README.md") -> bool:
     with open(readme_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    pattern = rf"(\|\s*{task_number}\s*\|[^\n]+\|)\s*⏳ В процессе\s*(\|)"
-    updated, count = re.subn(pattern, r"\1 ✅ Выполнено \2", content)
+    pattern = rf"^(\|\s*{task_number}\s*\|[^\n]+\|)[^|\n]+(\|\s*)$"
+    updated, count = re.subn(pattern, r"\1 ✅ Выполнено \2", content, flags=re.MULTILINE)
 
     if count > 0:
         with open(readme_path, "w", encoding="utf-8") as f:
