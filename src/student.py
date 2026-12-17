@@ -2,6 +2,7 @@ from datetime import datetime
 import json
 import os
 import random
+from unittest.mock import patch
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -146,6 +147,26 @@ APTITUDE_QUESTIONS = [
 ]
 
 
+def safe_int_input(prompt: str, min_val: int = None, max_val: int = None) -> int:
+    """Безопасный ввод целого числа с проверкой через try/except и циклом валидации (Задание 16)."""
+    while True:
+        raw = input(prompt).strip()
+        try:
+            value = int(raw)
+        except ValueError:
+            print(f"❌ Ошибка ввода: '{raw}' не является целым числом. Попробуйте снова.")
+            continue
+
+        if min_val is not None and value < min_val:
+            print(f"⚠️ Значение не может быть меньше {min_val}. Попробуйте снова.")
+            continue
+        if max_val is not None and value > max_val:
+            print(f"⚠️ Значение не может быть больше {max_val}. Попробуйте снова.")
+            continue
+
+        return value
+
+
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
         self.name = name
@@ -195,7 +216,7 @@ class Student:
         return self.statuses
 
     def take_aptitude_test(self, test_answers: list = None) -> int:
-        """Проводит тест на профпригодность из 5 вопросов и определяет потенциал гения (Задание 13)."""
+        """Проводит тест на профпригодность из 5 вопросов с валидацией ввода (Задания 13, 16)."""
         print("\n🧠 === ТЕСТ НА ПРОФПРИГОДНОСТЬ И ПОТЕНЦИАЛ ГЕНИЯ ===")
         total_score = 0
 
@@ -208,14 +229,7 @@ class Student:
                 choice = test_answers[idx]
                 print(f"Выбран ответ: {choice}")
             else:
-                while True:
-                    try:
-                        choice = int(input("Ваш выбор (1-3): "))
-                        if 1 <= choice <= len(item["options"]):
-                            break
-                        print("⚠️ Введите число от 1 до 3.")
-                    except ValueError:
-                        print("⚠️ Введите целое число от 1 до 3.")
+                choice = safe_int_input("Ваш выбор (1-3): ", min_val=1, max_val=len(item["options"]))
 
             points = item["options"][choice - 1][1]
             total_score += points
@@ -274,7 +288,7 @@ class Student:
             self.add_diary_entry(f"Достигнут {self.level} уровень!")
 
     def play_guess_number(self, max_num: int = 20, max_attempts: int = 4, test_guesses: list = None) -> bool:
-        """Мини-игра 'Угадай число' с циклом while (Задание 12)."""
+        """Мини-игра 'Угадай число' с циклом while и защитой ввода (Задания 12, 16)."""
         secret = random.randint(1, max_num)
         attempts = 0
         print(f"\n🎮 Мини-игра «Угадай число» от 1 до {max_num}! У вас {max_attempts} попыток.")
@@ -284,18 +298,18 @@ class Student:
                 guess = test_guesses[attempts]
                 print(f"Попытка {attempts + 1}/{max_attempts}: {guess}")
             else:
-                try:
-                    guess = int(input(f"Попытка {attempts + 1}/{max_attempts}. Введите число: "))
-                except ValueError:
-                    print("⚠️ Введите целое число!")
-                    continue
+                guess = safe_int_input(
+                    f"Попытка {attempts + 1}/{max_attempts}. Введите число (1-{max_num}): ",
+                    min_val=1,
+                    max_val=max_num
+                )
 
             attempts += 1
 
             if guess == secret:
                 print(f"🎯 Поздравляем! Вы угадали число {secret} за {attempts} попыток!")
                 self.gain_xp(40, category="Интеллект")
-                self.add_diary_entry(f"Победа в мини-игре «Угадай число» (+опыт)")
+                self.add_diary_entry("Победа в мини-игре «Угадай число» (+опыт)")
                 return True
             elif guess < secret:
                 print("🔼 Загаданное число больше.")
@@ -305,7 +319,7 @@ class Student:
         self.stats["Упорство"] = max(0, self.stats["Упорство"] - 1)
         print(f"💥 Попытки закончились! Было загадано число {secret}. Упорство -1 (теперь {self.stats['Упорство']}).")
         self.update_statuses()
-        self.add_diary_entry(f"Поражение в мини-игре «Угадай число» (Упорство -1)")
+        self.add_diary_entry("Поражение в мини-игре «Угадай число» (Упорство -1)")
         return False
 
     def add_diary_entry(self, event: str, date_str: str = None):
@@ -524,6 +538,31 @@ class Student:
         print(f"╚{border}╝")
 
 
+def interactive_allocation(student: Student, limit: int = 10):
+    """Интерактивное распределение стартовых очков с циклом валидации (Задания 3, 16)."""
+    while True:
+        print(f"\nУ вас есть {limit} стартовых очков.")
+        intel = safe_int_input("Сколько очков добавить в Интеллект? ", min_val=0, max_val=limit)
+        creat = safe_int_input("Сколько очков добавить в Креативность? ", min_val=0, max_val=limit)
+        persev = safe_int_input("Сколько очков добавить в Упорство? ", min_val=0, max_val=limit)
+
+        if student.allocate_points(intel, creat, persev, limit=limit):
+            break
+        print("🔄 Повторите распределение очков так, чтобы сумма не превышала лимит.")
+
+
+def specialization_menu(student: Student):
+    """Интерактивное меню выбора специализации с циклом валидации (Задания 11, 16)."""
+    options = list(SPECIALIZATIONS.keys())
+    print("\n=== ВЫБОР СПЕЦИАЛИЗАЦИИ ===")
+    for idx, name in enumerate(options, 1):
+        mults = SPECIALIZATIONS[name]["multipliers"]
+        print(f"{idx}. {name} — {SPECIALIZATIONS[name]['description']} (Множители: {mults})")
+
+    choice = safe_int_input("Введите номер специализации (1-3): ", min_val=1, max_val=len(options))
+    student.choose_specialization(options[choice - 1])
+
+
 def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
     """Строит граф дерева решений выбора специализации строго в оттенках серого (Задание 15)."""
     fig, ax = plt.subplots(figsize=(11, 7), facecolor="#FFFFFF")
@@ -551,14 +590,11 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
             ax.text(mx, my, label, ha="center", va="center", fontsize=8.5, color="#111111",
                     bbox=dict(boxstyle="round,pad=0.15", facecolor="#FFFFFF", edgecolor="#BDBDBD", lw=0.8))
 
-    # Заголовок
     ax.text(0.5, 0.96, "Дерево решений: Выбор специализации студента", ha="center", va="center",
             fontsize=14, fontweight="bold", color="#111111")
 
-    # Корень (Уровень 0)
     draw_node(0.5, 0.86, 0.34, 0.075, "СТАРТ: Склонности и интересы\nстудента", bg_color="#222222", text_color="#FFFFFF", fontsize=10)
 
-    # Уровень 1: Вопросы / развилки
     xs = [0.18, 0.50, 0.82]
     q_texts = [
         "Нравится писать код\nи решать алгоритмы?",
@@ -571,7 +607,6 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
         draw_arrow(0.5, 0.815, x, 0.705, e_lbl)
         draw_node(x, 0.65, 0.25, 0.08, q_txt, bg_color="#EAEAEA", text_color="#111111")
 
-    # Уровень 2: Выбор действий
     act_texts = [
         "Выбор: Разработка ПО\nи архитектура систем",
         "Выбор: Прототипирование\nи визуальный стиль",
@@ -581,7 +616,6 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
         draw_arrow(x, 0.595, x, 0.485, "Да")
         draw_node(x, 0.43, 0.25, 0.08, a_txt, bg_color="#D6D6D6", text_color="#111111")
 
-    # Уровень 3: Итоговые специализации и множители
     spec_texts = [
         "СПЕЦИАЛИЗАЦИЯ:\nПРОГРАММИСТ\nИнт. ×1.3 | Упор. ×1.2",
         "СПЕЦИАЛИЗАЦИЯ:\nДИЗАЙНЕР\nКреат. ×1.4 | Упор. ×1.1",
@@ -595,25 +629,6 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
     plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
     plt.close(fig)
     print(f"🌳 Граф дерева решений (grayscale) сохранён в {save_path}")
-
-
-def specialization_menu(student: Student):
-    """Интерактивное меню выбора специализации студента (Задание 11)."""
-    options = list(SPECIALIZATIONS.keys())
-    print("\n=== ВЫБОР СПЕЦИАЛИЗАЦИИ ===")
-    for idx, name in enumerate(options, 1):
-        mults = SPECIALIZATIONS[name]["multipliers"]
-        print(f"{idx}. {name} — {SPECIALIZATIONS[name]['description']} (Множители: {mults})")
-
-    choice = input("Введите номер специализации (1-3): ").strip()
-    if choice == "1":
-        student.choose_specialization("Программист")
-    elif choice == "2":
-        student.choose_specialization("Дизайнер")
-    elif choice == "3":
-        student.choose_specialization("Аналитик")
-    else:
-        print("❌ Некорректный выбор. Специализация не изменена.")
 
 
 def calculate_xp(level: int) -> int:
@@ -633,4 +648,13 @@ def show_xp_table(max_level: int = 10):
 
 
 if __name__ == "__main__":
-    plot_decision_tree("assets/decision_tree.png")
+    print("--- Тест валидации ввода try/except и циклов проверки (Задание 16) ---")
+    test_student = Student(name="Проверка Ввода", age=19)
+
+    # Эмулируем ввод: сначала текст 'abc', затем '-2', затем корректные числа '4', '3', '3'
+    with patch("builtins.input", side_effect=["abc", "-2", "4", "3", "3"]):
+        interactive_allocation(test_student, limit=10)
+
+    # Эмулируем выбор специализации: сначала 'текст', затем '9' (вне диапазона), затем '1'
+    with patch("builtins.input", side_effect=["текст", "9", "1"]):
+        specialization_menu(test_student)
