@@ -1,0 +1,52 @@
+[
+    {
+        "name": "Ноутбук",
+        "description": "Рабочая станция для кода и ML",
+        "stat_name": "Интеллект",
+        "stat_bonus": 2,
+        "xp_bonus": 50,
+        "durability": 9,
+        "width": 2,
+        "height": 2
+    },
+    {
+        "name": "Книга по алгоритмам",
+        "description": "Классика структур данных",
+        "stat_name": "Интеллект",
+        "stat_bonus": 1,
+        "xp_bonus": 35,
+        "durability": 3,
+        "width": 1,
+        "height": 2
+    },
+    {
+        "name": "Доступ в интернет",
+        "description": "Безлимитный доступ к документации",
+        "stat_name": "Упорство",
+        "stat_bonus": 1,
+        "xp_bonus": 30,
+        "durability": 8,
+        "width": 2,
+        "height": 1
+    },
+    {
+        "name": "Графический планшет",
+        "description": "Для прототипирования интерфейсов",
+        "stat_name": "Креативность",
+        "stat_bonus": 2,
+        "xp_bonus": 40,
+        "durability": 6,
+        "width": 2,
+        "height": 1
+    },
+    {
+        "name": "Флешка с шпаргалками",
+        "description": "Быстрая справка по синтаксису",
+        "stat_name": "Интеллект",
+        "stat_bonus": 1,
+        "xp_bonus": 15,
+        "durability": 4,
+        "width": 1,
+        "height": 1
+    }
+]
