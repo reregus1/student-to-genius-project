@@ -40,6 +40,38 @@ ACHIEVEMENTS_LIST = [
     }
 ]
 
+# Пул случайных событий дня (Задание 10)
+DAILY_EVENTS = [
+    {
+        "text": "Вы нашли редкую книгу по алгоритмам в библиотеке",
+        "changes": {"Интеллект": +2}
+    },
+    {
+        "text": "Вы проспали утреннюю лекцию",
+        "changes": {"Упорство": -1, "Интеллект": -1}
+    },
+    {
+        "text": "Посетили вечерний хакатон и придумали крутую идею",
+        "changes": {"Креативность": +2, "Упорство": +1}
+    },
+    {
+        "text": "Весь день провели в соцсетях вместо подготовки",
+        "changes": {"Упорство": -2}
+    },
+    {
+        "text": "Помогли одногруппнику разобраться со сложной темой",
+        "changes": {"Интеллект": +1, "Креативность": +1}
+    },
+    {
+        "text": "Сдали сложную лабораторную работу с первого раза",
+        "changes": {"Упорство": +2}
+    },
+    {
+        "text": "Словили творческий кризис перед дедлайном",
+        "changes": {"Креативность": -1}
+    }
+]
+
 
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
@@ -123,6 +155,23 @@ class Student:
 
         print(f"🎲 Выпал стартовый талант: {self.talent}!")
 
+    def trigger_daily_event(self) -> dict:
+        """Генерирует случайное событие дня и изменяет характеристики студента (Задание 10)."""
+        event = random.choice(DAILY_EVENTS)
+        changes_desc = []
+
+        for stat, delta in event["changes"].items():
+            old_val = self.stats[stat]
+            self.stats[stat] = max(0, old_val + delta)
+            sign = "+" if delta > 0 else ""
+            changes_desc.append(f"{stat} {sign}{delta}")
+
+        summary = f"Событие дня: {event['text']} ({', '.join(changes_desc)})"
+        print(f"⚡ {summary}")
+        self.add_diary_entry(summary)
+        self.check_achievements()
+        return event
+
     def check_achievements(self) -> list:
         """Проверяет условия достижений и добавляет новые в профиль студента."""
         newly_unlocked = []
@@ -172,7 +221,7 @@ class Student:
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
 
     def save_to_json(self, filepath: str = "data/student_profile.json"):
-        """Сохраняет профиль студента (включая достижения и дневник) в JSON-файл."""
+        """Сохраняет профиль студента в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         data = {
             "name": self.name,
@@ -252,20 +301,10 @@ def show_xp_table(max_level: int = 10):
 
 
 if __name__ == "__main__":
-    student = Student(name="Алексей", age=19)
-    student.allocate_points(4, 3, 3)
-    student.apply_random_talent()
-    student.check_achievements()
-
-    print("\n--- Записи в дневник (Задание 8) ---")
-    student.add_diary_entry("Поступил в университет и создал профиль.", "2026-12-10 09:00")
-    student.add_diary_entry("Распределил первые 10 очков навыков.", "2026-12-11 14:20")
-    student.add_diary_entry("Открыл врождённый талант.", "2026-12-12 16:45")
-    student.add_diary_entry("Изучил основы Python и структур данных.", "2026-12-14 11:10")
-    student.add_diary_entry("Настроил сохранение прогресса в JSON.", "2026-12-15 18:30")
-    student.add_diary_entry("Получил первые достижения в системе.", "2026-12-16 20:15")
-    student.add_diary_entry("Запустил дневник студента.")
-
+    student = Student.load_from_json("data/student_profile.json")
+    print("\n--- Генерация случайных событий дня (Задание 10) ---")
+    student.trigger_daily_event()
+    student.trigger_daily_event()
     print()
-    student.show_recent_diary(5)
+    student.show_profile()
     student.save_to_json("data/student_profile.json")
