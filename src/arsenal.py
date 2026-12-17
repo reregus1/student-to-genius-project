@@ -178,7 +178,7 @@ def plot_skill_dependencies(
     dependencies: dict = None,
     knowledge_base: dict = None,
     save_path: str = "assets/skill_dependencies.png"
-):
+) -> None:
     """Визуализирует словарь зависимостей навыков как направленный граф в grayscale (Задание 32)."""
     deps = dependencies or SKILL_DEPENDENCIES
     kb = knowledge_base or DEFAULT_KNOWLEDGE_BASE
@@ -291,7 +291,8 @@ def plot_skill_dependencies(
 
 
 class GeniusArsenal:
-    def __init__(self, knowledge_base: dict = None, dependencies: dict = None):
+    def __init__(self, knowledge_base: dict = None, dependencies: dict = None) -> None:
+        """Выполняет операцию `__init__`."""
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
         self.dependencies = (dependencies or SKILL_DEPENDENCIES).copy()
 
@@ -349,7 +350,7 @@ class GeniusArsenal:
         """Возвращает отсортированный список тем-пробелов из текущей Базы знаний."""
         return find_knowledge_gaps(self.knowledge_base, threshold=threshold)
 
-    def save_to_json(self, filepath: str = "data/knowledge_base.json"):
+    def save_to_json(self, filepath: str = "data/knowledge_base.json") -> None:
         """Сохраняет Базу знаний в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         with open(filepath, "w", encoding="utf-8") as f:

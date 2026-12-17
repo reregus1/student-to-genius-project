@@ -1,3 +1,4 @@
+from functools import lru_cache
 from datetime import datetime
 import json
 import math
@@ -180,6 +181,8 @@ MENTORS_POOL = [
 ]
 
 
+SKILLS_MAP: dict[str, dict] = {item["name"]: item for item in SKILLS_CATALOG}
+
 def safe_int_input(prompt: str, min_val: int = None, max_val: int = None) -> int:
     """Безопасный ввод целого числа с проверкой через try/except и циклом валидации (Задание 16)."""
     while True:
@@ -208,8 +211,10 @@ class Student:
         intelligence: int = 10,
         creativity: int = 10,
         perseverance: int = 10,
-        log_path: str = "data/game_log.txt"
-    ):
+        log_path: str = "data/game_log.txt",
+        enable_logging: bool = True
+    ) -> None:
+        """Выполняет операцию `__init__`."""
         self.name = name
         self.age = age
         self.level = 1
@@ -232,17 +237,20 @@ class Student:
         self.diary = []
         self.semester_history = []
         self.log_path = log_path
+        self.enable_logging = enable_logging
         self.update_statuses(silent=True)
 
-    def log_event(self, message: str):
+    def log_event(self, message: str) -> None:
         """Автоматически записывает событие или изменение характеристик в game_log.txt (Задание 17)."""
+        if not getattr(self, "enable_logging", True):
+            return
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         line = f"[{timestamp}] [{self.name}] {message}\n"
         with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(line)
 
-    def _change_stat(self, stat_name: str, delta: int, reason: str = ""):
+    def _change_stat(self, stat_name: str, delta: int, reason: str = "") -> None:
         """Изменяет характеристику, не опуская её ниже 0, и сразу логирует изменение."""
         if delta == 0:
             return
@@ -254,6 +262,7 @@ class Student:
         self.log_event(f"ИЗМЕНЕНИЕ СТАТА: {stat_name} {old_val} -> {new_val} ({sign}{delta}){reason_str}")
 
     def xp_to_next_level(self) -> int:
+        """Выполняет операцию `xp_to_next_level`."""
         return calculate_xp(self.level)
 
     def update_statuses(self, silent: bool = False) -> list:
@@ -312,7 +321,7 @@ class Student:
 
     def train_skill(self, skill_name: str, hours_per_session: int = 2) -> int:
         """В цикле прокачивает выбранный навык от текущего уровня до 100% с учётом ментора (Задания 21, 22)."""
-        skill_meta = next((item for item in SKILLS_CATALOG if item["name"] == skill_name), None)
+        skill_meta = SKILLS_MAP.get(skill_name)
         if skill_meta is None:
             available = ", ".join([s["name"] for s in SKILLS_CATALOG])
             print(f"❌ Навык «{skill_name}» не найден. Доступные: {available}")
@@ -443,7 +452,7 @@ class Student:
             "expected_xp": expected_xp
         }
 
-    def show_skills(self):
+    def show_skills(self) -> None:
         """Выводит список всех навыков из Skill Tree и текущий прогресс их изучения."""
         border = "═" * 54
         print(f"╔{border}╗")
@@ -510,7 +519,7 @@ class Student:
         self.add_diary_entry(summary)
         return self.semester_history
 
-    def plot_semester_progress(self, save_path: str = "assets/semester_progress.png"):
+    def plot_semester_progress(self, save_path: str = "assets/semester_progress.png") -> None:
         """Строит линейный график роста уровня и накопленного опыта за семестр в grayscale (Задание 20)."""
         if not self.semester_history:
             self.simulate_semester(days=100)
@@ -690,7 +699,7 @@ class Student:
         self.add_diary_entry("Поражение в мини-игре «Угадай число» (Упорство -1)")
         return False
 
-    def add_diary_entry(self, event: str, date_str: str = None):
+    def add_diary_entry(self, event: str, date_str: str = None) -> None:
         """Добавляет строковую запись с датой и событием в дневник студента (Задание 8)."""
         if date_str is None:
             date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -698,7 +707,7 @@ class Student:
         self.diary.append(entry)
         print(f"📝 Запись в дневник: {entry}")
 
-    def show_recent_diary(self, count: int = 5):
+    def show_recent_diary(self, count: int = 5) -> None:
         """Выводит последние N записей из дневника студента."""
         border = "═" * 54
         print(f"╔{border}╗")
@@ -733,7 +742,7 @@ class Student:
                 print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
             return True
 
-    def apply_random_talent(self):
+    def apply_random_talent(self) -> None:
         """Генерирует случайный стартовый талант с помощью модуля random и начисляет бонус."""
         talents_pool = [
             ("Аналитический ум (+2 Интеллект)", {"Интеллект": 2}),
@@ -788,7 +797,7 @@ class Student:
             print("ℹ️ Новых достижений пока не открыто.")
         return newly_unlocked
 
-    def plot_stats_radar(self, save_path: str = "assets/starting_stats.png"):
+    def plot_stats_radar(self, save_path: str = "assets/starting_stats.png") -> None:
         """Строит лепестковую диаграмму характеристик строго в оттенках серого (grayscale)."""
         labels = list(self.stats.keys())
         values = list(self.stats.values())
@@ -822,7 +831,7 @@ class Student:
         plt.close(fig)
         print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
 
-    def save_to_json(self, filepath: str = "data/student_profile.json"):
+    def save_to_json(self, filepath: str = "data/student_profile.json") -> None:
         """Сохраняет профиль студента в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         self.update_statuses(silent=True)
@@ -883,7 +892,8 @@ class Student:
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
 
-    def show_profile(self):
+    def show_profile(self) -> None:
+        """Выполняет операцию `show_profile`."""
         self.update_statuses(silent=True)
         border = "═" * 54
         ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
@@ -915,7 +925,7 @@ class Student:
         print(f"╚{border}╝")
 
 
-def interactive_allocation(student: Student, limit: int = 10):
+def interactive_allocation(student: Student, limit: int = 10) -> None:
     """Интерактивное распределение стартовых очков с циклом валидации (Задания 3, 16)."""
     while True:
         print(f"\nУ вас есть {limit} стартовых очков.")
@@ -928,7 +938,7 @@ def interactive_allocation(student: Student, limit: int = 10):
         print("🔄 Повторите распределение очков так, чтобы сумма не превышала лимит.")
 
 
-def specialization_menu(student: Student):
+def specialization_menu(student: Student) -> None:
     """Интерактивное меню выбора специализации с циклом валидации (Задания 11, 16)."""
     options = list(SPECIALIZATIONS.keys())
     print("\n=== ВЫБОР СПЕЦИАЛИЗАЦИИ ===")
@@ -940,7 +950,7 @@ def specialization_menu(student: Student):
     student.choose_specialization(options[choice - 1])
 
 
-def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
+def plot_decision_tree(save_path: str = "assets/decision_tree.png") -> None:
     """Строит граф дерева решений выбора специализации строго в оттенках серого (Задание 15)."""
     fig, ax = plt.subplots(figsize=(11, 7), facecolor="#FFFFFF")
     ax.set_facecolor("#FFFFFF")
@@ -948,7 +958,8 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
     ax.set_ylim(0, 1)
     ax.axis("off")
 
-    def draw_node(x, y, w, h, text, bg_color="#F0F0F0", text_color="#111111", border_color="#222222", lw=1.6, fontsize=9.5):
+    def draw_node(x: object, y: object, w: object, h: object, text: object, bg_color: object = "#F0F0F0", text_color: object = "#111111", border_color: object = "#222222", lw: object = 1.6, fontsize: object = 9.5) -> None:
+        """Выполняет операцию `draw_node`."""
         box = patches.FancyBboxPatch(
             (x - w / 2, y - h / 2), w, h,
             boxstyle="round,pad=0.015,rounding_size=0.02",
@@ -957,7 +968,8 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
         ax.add_patch(box)
         ax.text(x, y, text, ha="center", va="center", color=text_color, fontsize=fontsize, fontweight="bold")
 
-    def draw_arrow(x1, y1, x2, y2, label=""):
+    def draw_arrow(x1: object, y1: object, x2: object, y2: object, label: object = "") -> None:
+        """Выполняет операцию `draw_arrow`."""
         ax.annotate(
             "", xy=(x2, y2), xytext=(x1, y1),
             arrowprops=dict(arrowstyle="-|>", color="#333333", lw=1.6, shrinkA=0, shrinkB=0)
@@ -1008,12 +1020,13 @@ def plot_decision_tree(save_path: str = "assets/decision_tree.png"):
     print(f"🌳 Граф дерева решений (grayscale) сохранён в {save_path}")
 
 
+@lru_cache(maxsize=None)
 def calculate_xp(level: int) -> int:
     """Рассчитывает опыт для перехода на следующий уровень: XP = 100 * (уровень ^ 1.5)."""
     return round(100 * (level ** 1.5))
 
 
-def show_xp_table(max_level: int = 10):
+def show_xp_table(max_level: int = 10) -> None:
     """Выводит таблицу требуемого XP для уровней с 1 по max_level."""
     print("╔═════════╦════════════════════════╗")
     print("║ Уровень ║ Необходимо XP для апгр.║")

@@ -43,18 +43,17 @@ def run_strategies_monte_carlo(n_runs: int = 1000, days: int = 100) -> tuple:
     results = {}
     records = []
 
-    with contextlib.redirect_stdout(io.StringIO()):
-        for strat in strategies:
-            final_levels = []
-            for run_idx in range(1, n_runs + 1):
-                sim_student = Student("Симуляция", 19)
-                sim_student.log_event = lambda msg: None
+    for strat in strategies:
+        final_levels = []
+        for run_idx in range(1, n_runs + 1):
+            sim_student = Student("Симуляция", 19, enable_logging=False)
+            with contextlib.redirect_stdout(io.StringIO()):
                 sim_student.allocate_points(*strat["alloc"])
                 sim_student.choose_specialization(strat["spec"])
                 sim_student.simulate_semester(days=days)
 
-                final_levels.append(sim_student.level)
-                records.append({
+            final_levels.append(sim_student.level)
+            records.append({
                     "run_id": run_idx,
                     "strategy": strat["short_name"],
                     "specialization": strat["spec"],
@@ -62,10 +61,10 @@ def run_strategies_monte_carlo(n_runs: int = 1000, days: int = 100) -> tuple:
                     "final_xp": sim_student.xp,
                     "intelligence": sim_student.stats["Интеллект"],
                     "creativity": sim_student.stats["Креативность"],
-                    "perseverance": sim_student.stats["Упорство"]
-                })
+                "perseverance": sim_student.stats["Упорство"]
+            })
 
-            results[strat["label"]] = final_levels
+        results[strat["label"]] = final_levels
 
     return results, strategies, records
 
