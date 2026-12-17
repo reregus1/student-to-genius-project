@@ -13,6 +13,30 @@ class Student:
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
 
+    def allocate_points(self, intelligence: int, creativity: int, perseverance: int, limit: int = 10) -> bool:
+        """Распределяет стартовые очки по характеристикам с проверкой лимита (ветвления)."""
+        total = intelligence + creativity + perseverance
+
+        if intelligence < 0 or creativity < 0 or perseverance < 0:
+            print("❌ Ошибка: нельзя начислять отрицательное количество очков!")
+            return False
+        elif total > limit:
+            print(f"❌ Ошибка: превышен лимит очков! Вы пытаетесь распределить {total} из {limit}.")
+            return False
+        elif total < limit:
+            remaining = limit - total
+            self.stats["Интеллект"] += intelligence
+            self.stats["Креативность"] += creativity
+            self.stats["Упорство"] += perseverance
+            print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), но осталось неиспользованных очков: {remaining}.")
+            return True
+        else:
+            self.stats["Интеллект"] += intelligence
+            self.stats["Креативность"] += creativity
+            self.stats["Упорство"] += perseverance
+            print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
+            return True
+
     def show_profile(self):
         border = "═" * 38
         print(f"╔{border}╗")
@@ -46,8 +70,20 @@ def show_xp_table(max_level: int = 10):
     print("╚═════════╩════════════════════════╝")
 
 
+def interactive_allocation(student: Student, limit: int = 10):
+    """Интерактивное распределение стартовых очков через ввод с клавиатуры."""
+    print(f"У вас есть {limit} стартовых очков.")
+    intel = int(input("Сколько очков добавить в Интеллект? "))
+    creat = int(input("Сколько очков добавить в Креативность? "))
+    persev = int(input("Сколько очков добавить в Упорство? "))
+    student.allocate_points(intel, creat, persev, limit=limit)
+
+
 if __name__ == "__main__":
-    student = Student(name="Алексей", age=19, intelligence=12, creativity=15, perseverance=14)
+    student = Student(name="Алексей", age=19)
+    print("--- Проверка ветвлений при распределении 10 очков ---")
+    student.allocate_points(5, 4, 3)   # Сумма 12 > 10 (сработает ветка превышения лимита)
+    student.allocate_points(-1, 6, 5)  # Отрицательное значение (сработает ветка ошибки)
+    student.allocate_points(4, 3, 3)   # Сумма 10 == 10 (успешное распределение)
+    print()
     student.show_profile()
-    print("\nТаблица опыта (уровни 1–10):")
-    show_xp_table(10)
