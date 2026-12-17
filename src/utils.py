@@ -16,7 +16,7 @@ def mark_task_done(task_number: int, readme_path: str = "README.md") -> bool:
         content = f.read()
 
     pattern = rf"^(\|\s*{task_number}\s*\|[^\n]+\|)[^|\n]+(\|\s*)$"
-    updated, count = re.subn(pattern, r"\1 ✅ Выполнено \2", content, flags=re.MULTILINE)
+    updated, count = re.subn(pattern, r"\1 ✅ \2", content, flags=re.MULTILINE)
 
     if count > 0:
         with open(readme_path, "w", encoding="utf-8") as f:
