@@ -14,25 +14,58 @@ DEFAULT_KNOWLEDGE_BASE = {
     "Обработка исключений (try/except)": 84,
     "Работа с файлами (JSON, CSV)": 86,
     "Объектно-ориентированное программирование": 80,
-    "Регулярные выражения": 62,
+    "Регулярные выражения": 42,
     "Сложность алгоритмов (Big O)": 75,
     "Алгоритмы сортировки и поиска": 78,
-    "Рекурсия и динамическое программирование": 68,
-    "Графы и деревья": 60,
+    "Рекурсия и динамическое программирование": 48,
+    "Графы и деревья": 35,
     "Git и контроль версий": 85,
     "SQL и реляционные базы данных": 70,
     "Библиотека NumPy и матрицы": 76,
     "Анализ данных в Pandas": 74,
     "Визуализация в Matplotlib": 82,
     "Линейная алгебра и статистика": 65,
-    "Основы машинного обучения": 45,
+    "Основы машинного обучения": 28,
     "Сетевые запросы и REST API": 72
 }
+
+
+def find_knowledge_gaps(knowledge_base: dict, threshold: int = 50) -> list:
+    """Находит темы с уровнем владения ниже threshold и возвращает отсортированный список пробелов (Задание 29)."""
+    gaps = [
+        (topic, mastery)
+        for topic, mastery in knowledge_base.items()
+        if mastery < threshold
+    ]
+    # Сортируем от самого низкого уровня владения к более высокому
+    gaps.sort(key=lambda item: (item[1], item[0]))
+    return gaps
 
 
 class GeniusArsenal:
     def __init__(self, knowledge_base: dict = None):
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
+
+    def get_gaps(self, threshold: int = 50) -> list:
+        """Возвращает отсортированный список тем-пробелов из текущей Базы знаний."""
+        return find_knowledge_gaps(self.knowledge_base, threshold=threshold)
+
+    def show_gaps(self, threshold: int = 50):
+        """Выводит отсортированный список пробелов (уровень владения < 50)."""
+        gaps = self.get_gaps(threshold=threshold)
+        border = "═" * 64
+        print(f"\n╔{border}╗")
+        print(f"║ {f'АЛГОРИТМ ПОИСКА ПРОБЕЛОВ (ВЛАДЕНИЕ < {threshold}%)':^62} ║")
+        print(f"╠{border}╣")
+        if not gaps:
+            print(f"║ {'Пробелов не обнаружено! Все темы изучены >= 50%.':<62} ║")
+        else:
+            for idx, (topic, mastery) in enumerate(gaps, 1):
+                bar_len = mastery // 10
+                bar = "█" * bar_len + "░" * (10 - bar_len)
+                print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
+        print(f"╚{border}╝")
+        return gaps
 
     def show_knowledge_base(self):
         """Выводит словарь Базы знаний из 20 тем в виде отформатированной таблицы."""
@@ -43,7 +76,7 @@ class GeniusArsenal:
         for idx, (topic, mastery) in enumerate(self.knowledge_base.items(), 1):
             bar_len = mastery // 10
             bar = "█" * bar_len + "░" * (10 - bar_len)
-            print(f"║ {idx:>2}. {topic:<41} [{bar}] {mastery:>3}% ║")
+            print(f"║ {idx:>2}. {topic:<41} [{bar}] {master:>3}% ║")
         print(f"╠{border}╣")
         avg_mastery = sum(self.knowledge_base.values()) / len(self.knowledge_base)
         print(f"║ {'Средний уровень владения по всем темам:':<46} {avg_mastery:>14.1f}% ║")
@@ -68,9 +101,10 @@ class GeniusArsenal:
 
 if __name__ == "__main__":
     arsenal = GeniusArsenal()
-    arsenal.show_knowledge_base()
     arsenal.save_to_json("data/knowledge_base.json")
+    gaps_list = arsenal.show_gaps(threshold=50)
+    print("\nВозвращённый отсортированный список пробелов:", gaps_list)
 
     student = Student.load_from_json("data/student_profile.json")
-    student.add_diary_entry(f"Сформирована База знаний из {len(arsenal.knowledge_base)} тем (Задание 28)")
+    student.add_diary_entry(f"Поиск пробелов: найдено {len(gaps_list)} тем с уровнем владения < 50%")
     student.save_to_json("data/student_profile.json")
