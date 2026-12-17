@@ -25,7 +25,7 @@ WEEKLY_SCHEDULE_MATRIX = [
 ]
 
 
-def print_schedule_matrix(matrix: list, days: list = DAYS_OF_WEEK, slots: list = TIME_SLOTS):
+def print_schedule_matrix(matrix: list, days: list = DAYS_OF_WEEK, slots: list = TIME_SLOTS) -> None:
     """Выводит двумерную матрицу расписания на неделю в виде таблицы."""
     print("📅 === МАТРИЦА РАСПИСАНИЯ НА НЕДЕЛЮ (6×5) ===")
     header = f"{'День':<5} | " + " | ".join([f"{s:<16}" for s in slots])

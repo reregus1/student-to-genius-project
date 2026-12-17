@@ -21,7 +21,8 @@ class Tool:
         durability: int = 5,
         width: int = 1,
         height: int = 1
-    ):
+    ) -> None:
+        """Выполняет операцию `__init__`."""
         self.name = name
         self.description = description
         self.stat_name = stat_name
@@ -32,6 +33,7 @@ class Tool:
         self.height = max(1, int(height))
 
     def to_dict(self) -> dict:
+        """Выполняет операцию `to_dict`."""
         return {
             "name": self.name,
             "description": self.description,
@@ -45,6 +47,7 @@ class Tool:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Tool":
+        """Выполняет операцию `from_dict`."""
         return cls(
             name=data["name"],
             description=data["description"],
@@ -60,10 +63,11 @@ class Tool:
 class Inventory:
     """Инвентарь инструментов с RPG-сеткой и визуализацией в grayscale (Задания 34, 35)."""
 
-    def __init__(self, items: list = None):
+    def __init__(self, items: list = None) -> None:
+        """Выполняет операцию `__init__`."""
         self.items = list(items) if items else []
 
-    def add_item(self, tool: Tool):
+    def add_item(self, tool: Tool) -> None:
         """Добавляет инструмент в инвентарь."""
         self.items.append(tool)
         print(
@@ -114,7 +118,7 @@ class Inventory:
         rows: int = 4,
         cols: int = 6,
         save_path: str = "assets/inventory_grid.png"
-    ):
+    ) -> None:
         """Рисует RPG-сетку инвентаря (rows x cols) строго в оттенках серого (Задание 35)."""
         occupied = [[False] * cols for _ in range(rows)]
         placements = []
@@ -240,7 +244,7 @@ class Inventory:
         plt.close(fig)
         print(f"🎒 Визуализация RPG-сетки инвентаря (grayscale) сохранена в {save_path}")
 
-    def save_to_json(self, filepath: str = "data/inventory.json"):
+    def save_to_json(self, filepath: str = "data/inventory.json") -> None:
         """Сохраняет инвентарь в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
         with open(filepath, "w", encoding="utf-8") as f:

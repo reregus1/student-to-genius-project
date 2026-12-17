@@ -1,21 +1,29 @@
-def mark_task_done(task_num: int, readme_path: str = "README.md"):
+"""Вспомогательные утилиты для управления прогрессом проекта в README.md."""
+
+import re
+
+
+def mark_task_done(task_number: int, readme_path: str = "README.md") -> bool:
+    """Отмечает выполненное задание галочкой ✅ в таблице прогресса README.md.
+
+    Args:
+        task_number: Номер выполненного задания (от 1 до 45).
+        readme_path: Путь к файлу README.md.
+
+    Returns:
+        True, если статус задания успешно обновлён, иначе False.
+    """
     with open(readme_path, "r", encoding="utf-8") as f:
-        lines = f.readlines()
+        content = f.read()
 
-    target = f"| {task_num} |"
-    updated = False
-    for i, line in enumerate(lines):
-        if line.startswith(target):
-            lines[i] = line.replace("⬜", "✅")
-            updated = True
-            break
+    pattern = rf"(\|\s*{task_number}\s*\|[^\n]+\|)\s*⏳ В процессе\s*(\|)"
+    updated, count = re.subn(pattern, r"\1 ✅ Выполнено \2", content)
 
-    if updated:
+    if count > 0:
         with open(readme_path, "w", encoding="utf-8") as f:
-            f.writelines(lines)
-        print(f"✅ Чеклист в README.md обновлён: Задание {task_num} отмечено!")
-    else:
-        print(f"⚠️ Строка для Задания {task_num} не найдена.")
+            f.write(updated)
+        print(f"✅ Задание {task_number} отмечено как выполненное в {readme_path}!")
+        return True
 
-if __name__ == "__main__":
-    mark_task_done(1)
+    print(f"ℹ️ Задание {task_number} уже отмечено или не найдено.")
+    return False
