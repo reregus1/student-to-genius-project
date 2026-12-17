@@ -161,11 +161,37 @@ class Student:
             "Креативность": creativity,
             "Упорство": perseverance
         }
+        self.statuses = []
         self.achievements = []
         self.diary = []
+        self.update_statuses(silent=True)
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
+
+    def update_statuses(self, silent: bool = False) -> list:
+        """Обновляет статусы штрафов и бонусов в зависимости от характеристик (Задание 14)."""
+        new_statuses = []
+
+        if self.stats["Упорство"] < 5:
+            new_statuses.append("Выгорание")
+        if self.stats["Интеллект"] > 20:
+            new_statuses.append("Одаренный")
+
+        if not silent:
+            for st in new_statuses:
+                if st not in self.statuses:
+                    if st == "Выгорание":
+                        print("⚠️ ВНИМАНИЕ! Упорство упало ниже 5 — получен статус «Выгорание» (весь опыт делится на 2)!")
+                    elif st == "Одаренный":
+                        print("🌟 БОНУС! Интеллект превысил 20 — получен статус «Одаренный» (+25% к опыту)!")
+
+            for old_st in self.statuses:
+                if old_st not in new_statuses:
+                    print(f"✅ Статус «{old_st}» снят.")
+
+        self.statuses = new_statuses
+        return self.statuses
 
     def take_aptitude_test(self, test_answers: list = None) -> int:
         """Проводит тест на профпригодность из 5 вопросов и определяет потенциал гения (Задание 13)."""
@@ -222,11 +248,23 @@ class Student:
         return True
 
     def gain_xp(self, base_xp: int, category: str = "Интеллект"):
-        """Начисляет опыт с учётом коэффициента выбранной специализации и повышает уровень."""
+        """Начисляет опыт с учётом специализации, штрафа «Выгорание» и бонуса «Одаренный»."""
+        self.update_statuses(silent=True)
         mult = self.xp_multipliers.get(category, 1.0)
-        earned_xp = round(base_xp * mult)
+        earned_xp = base_xp * mult
+        notes = [f"база {base_xp} × {mult}"]
+
+        if "Одаренный" in self.statuses:
+            earned_xp *= 1.25
+            notes.append("бонус «Одаренный» ×1.25")
+
+        if "Выгорание" in self.statuses:
+            earned_xp /= 2
+            notes.append("штраф «Выгорание» ÷2")
+
+        earned_xp = round(earned_xp)
         self.xp += earned_xp
-        print(f"✨ Получено {earned_xp} XP (база {base_xp} × {mult} по категории «{category}»). Всего XP: {self.xp}/{self.xp_to_next_level()}")
+        print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
 
         while self.xp >= self.xp_to_next_level():
             self.xp -= self.xp_to_next_level()
@@ -265,6 +303,7 @@ class Student:
 
         self.stats["Упорство"] = max(0, self.stats["Упорство"] - 1)
         print(f"💥 Попытки закончились! Было загадано число {secret}. Упорство -1 (теперь {self.stats['Упорство']}).")
+        self.update_statuses()
         self.add_diary_entry(f"Поражение в мини-игре «Угадай число» (Упорство -1)")
         return False
 
@@ -304,12 +343,14 @@ class Student:
             self.stats["Интеллект"] += intelligence
             self.stats["Креативность"] += creativity
             self.stats["Упорство"] += perseverance
+            self.update_statuses()
             print(f"⚠️ Очки распределены (+{intelligence}, +{creativity}, +{perseverance}), осталось: {remaining}.")
             return True
         else:
             self.stats["Интеллект"] += intelligence
             self.stats["Креативность"] += creativity
             self.stats["Упорство"] += perseverance
+            self.update_statuses()
             print(f"✅ Все {limit} стартовых очков успешно распределены: Интеллект +{intelligence}, Креативность +{creativity}, Упорство +{perseverance}.")
             return True
 
@@ -331,6 +372,7 @@ class Student:
             self.stats[stat] += bonus
 
         print(f"🎲 Выпал стартовый талант: {self.talent}!")
+        self.update_statuses()
 
     def trigger_daily_event(self) -> dict:
         """Генерирует случайное событие дня и изменяет характеристики студента (Задание 10)."""
@@ -345,6 +387,7 @@ class Student:
 
         summary = f"Событие дня: {event['text']} ({', '.join(changes_desc)})"
         print(f"⚡ {summary}")
+        self.update_statuses()
         self.add_diary_entry(summary)
         self.check_achievements()
         return event
@@ -400,6 +443,7 @@ class Student:
     def save_to_json(self, filepath: str = "data/student_profile.json"):
         """Сохраняет профиль студента в JSON-файл."""
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        self.update_statuses(silent=True)
         data = {
             "name": self.name,
             "age": self.age,
@@ -410,6 +454,7 @@ class Student:
             "xp_multipliers": self.xp_multipliers,
             "genius_potential": self.genius_potential,
             "genius_rank": self.genius_rank,
+            "statuses": self.statuses,
             "stats": self.stats,
             "achievements": self.achievements,
             "diary": self.diary
@@ -443,12 +488,15 @@ class Student:
         student.genius_rank = data.get("genius_rank", "Не определён")
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
+        student.update_statuses(silent=True)
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
 
     def show_profile(self):
+        self.update_statuses(silent=True)
         border = "═" * 54
         ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
+        status_text = ", ".join(self.statuses) if self.statuses else "Норма (без штрафов)"
         mult_text = ", ".join([f"{k[:3]}. x{v}" for k, v in self.xp_multipliers.items()])
         pot_text = f"{self.genius_potential}/15 — {self.genius_rank}" if self.genius_potential else "Не пройден"
         print(f"╔{border}╗")
@@ -458,6 +506,7 @@ class Student:
         print(f"║ Возраст:      {self.age:<38} ║")
         print(f"║ Специализ.:   {self.specialization:<38} ║")
         print(f"║ Множители XP: {mult_text:<38} ║")
+        print(f"║ Статусы:      {status_text:<38} ║")
         print(f"║ Потенциал:    {pot_text:<38} ║")
         print(f"║ Уровень:      {self.level:<38} ║")
         print(f"║ Опыт (XP):    {f'{self.xp} / {self.xp_to_next_level()}':<38} ║")
@@ -510,9 +559,18 @@ def show_xp_table(max_level: int = 10):
 
 
 if __name__ == "__main__":
+    print("--- Тест системы штрафов и бонусов (Задание 14) ---")
+    test_student = Student(name="Тестовый Студент", age=19, intelligence=12, creativity=10, perseverance=4)
+    test_student.update_statuses()
+    test_student.gain_xp(100, category="Интеллект")  # Упорство < 5 -> статус «Выгорание», опыт делится на 2
+
+    test_student.stats["Упорство"] = 10
+    test_student.stats["Интеллект"] = 22
+    test_student.update_statuses()
+    test_student.gain_xp(100, category="Интеллект")  # Интеллект > 20 -> статус «Одаренный», бонус к опыту
+
+    print("\n--- Обновление основного профиля ---")
     student = Student.load_from_json("data/student_profile.json")
-    # Демонстрационный прогон 5 вопросов (ответы: 2, 2, 2, 2, 2 -> 14 баллов)
-    student.take_aptitude_test(test_answers=[2, 2, 2, 2, 2])
-    print()
+    student.update_statuses()
     student.show_profile()
     student.save_to_json("data/student_profile.json")
