@@ -1,3 +1,4 @@
+import heapq
 import json
 import os
 import sys
@@ -31,7 +32,7 @@ DEFAULT_KNOWLEDGE_BASE = {
     "Сетевые запросы и REST API": 72
 }
 
-# Словарь зависимостей навыков: {целевой_навык: [список_необходимых_базовых_навыков]} (Задание 32)
+# Словарь зависимостей навыков с финальной целью «Стать Гением» (Задания 32, 33)
 SKILL_DEPENDENCIES = {
     "Переменные и типы данных": [],
     "Условные операторы и циклы": ["Переменные и типы данных"],
@@ -44,7 +45,12 @@ SKILL_DEPENDENCIES = {
     "Линейная алгебра и статистика": [],
     "Библиотека NumPy и матрицы": ["Списки, кортежи и словари", "Линейная алгебра и статистика"],
     "Анализ данных в Pandas": ["Библиотека NumPy и матрицы"],
-    "Основы машинного обучения": ["Линейная алгебра и статистика", "Анализ данных в Pandas", "Графы и деревья"]
+    "Основы машинного обучения": ["Линейная алгебра и статистика", "Анализ данных в Pandas", "Графы и деревья"],
+    "Стать Гением": [
+        "Рекурсия и динамическое программирование",
+        "Графы и деревья",
+        "Основы машинного обучения"
+    ]
 }
 
 
@@ -102,6 +108,72 @@ def binary_search_topic(sorted_items: list, target_topic: str) -> tuple:
     return -1, None, None, steps
 
 
+def dijkstra_shortest_path(
+    dependencies: dict,
+    knowledge_base: dict,
+    goal: str = "Стать Гением",
+    mastered_threshold: int = 75
+) -> dict:
+    """Алгоритм Дейкстры: находит кратчайший путь (минимум шагов) от текущих знаний до цели (Задание 33)."""
+    # Строим прямой граф переходов: базовый_навык -> список_следующих_навыков
+    graph = {node: [] for node in dependencies}
+    for target, prereqs in dependencies.items():
+        for src in prereqs:
+            if src not in graph:
+                graph[src] = []
+            graph[src].append(target)
+
+    # Стартовые вершины — навыки, которыми студент уже уверенно владеет (>= mastered_threshold)
+    mastered_nodes = [
+        node for node in graph
+        if knowledge_base.get(node, 0) >= mastered_threshold
+    ]
+    if not mastered_nodes:
+        mastered_nodes = [node for node, prereqs in dependencies.items() if not prereqs]
+
+    distances = {node: float("inf") for node in graph}
+    previous = {node: None for node in graph}
+    pq = []
+
+    for start_node in mastered_nodes:
+        distances[start_node] = 0
+        heapq.heappush(pq, (0, start_node))
+
+    while pq:
+        current_dist, current_node = heapq.heappop(pq)
+
+        if current_dist > distances[current_node]:
+            continue
+
+        if current_node == goal:
+            break
+
+        for neighbor in graph.get(current_node, []):
+            # Если следующий узел уже освоен студентом, переход стоит 0 шагов, иначе 1 шаг изучения
+            step_cost = 0 if knowledge_base.get(neighbor, 0) >= mastered_threshold else 1
+            new_dist = current_dist + step_cost
+
+            if new_dist < distances[neighbor]:
+                distances[neighbor] = new_dist
+                previous[neighbor] = current_node
+                heapq.heappush(pq, (new_dist, neighbor))
+
+    # Восстанавливаем кратчайший путь от освоенной базы до цели
+    path = []
+    curr = goal
+    while curr is not None:
+        path.append(curr)
+        curr = previous[curr]
+    path.reverse()
+
+    return {
+        "goal": goal,
+        "steps": distances.get(goal, float("inf")),
+        "path": path,
+        "mastered_count": len(mastered_nodes)
+    }
+
+
 def plot_skill_dependencies(
     dependencies: dict = None,
     knowledge_base: dict = None,
@@ -111,7 +183,6 @@ def plot_skill_dependencies(
     deps = dependencies or SKILL_DEPENDENCIES
     kb = knowledge_base or DEFAULT_KNOWLEDGE_BASE
 
-    # Координаты узлов по 5 уровням глубины (слева направо)
     node_positions = {
         "Переменные и типы данных": (0.09, 0.72, "Переменные\nи типы"),
         "Линейная алгебра и статистика": (0.09, 0.22, "Линейная\nалгебра"),
@@ -141,7 +212,6 @@ def plot_skill_dependencies(
 
     box_w, box_h = 0.145, 0.105
 
-    # 1. Сначала рисуем направленные рёбра (стрелки от базового навыка к зависимому)
     for target, prereqs in deps.items():
         if target not in node_positions:
             continue
@@ -151,7 +221,6 @@ def plot_skill_dependencies(
                 continue
             sx, sy, _ = node_positions[src]
 
-            # Смещаем точки старта и финиша к границам прямоугольников
             start_x = sx + box_w / 2 if abs(tx - sx) > 0.05 else sx
             end_x = tx - box_w / 2 if abs(tx - sx) > 0.05 else tx
             start_y = sy + (box_h / 2 if ty > sy and abs(tx - sx) <= 0.05 else (-box_h / 2 if ty < sy and abs(tx - sx) <= 0.05 else 0))
@@ -173,7 +242,6 @@ def plot_skill_dependencies(
                 zorder=2
             )
 
-    # 2. Рисуем вершины графа в оттенках серого (чем темнее блок, тем выше текущее владение)
     for skill_full, (x, y, short_label) in node_positions.items():
         mastery = kb.get(skill_full, 0)
         if mastery >= 80:
@@ -201,7 +269,6 @@ def plot_skill_dependencies(
             fontsize=8.8, fontweight="bold", color=fg, zorder=4
         )
 
-    # Легенда уровней владения в оттенках серого
     legend_items = [
         patches.Patch(facecolor="#262626", edgecolor="#000000", label="Освоено (≥ 80%)"),
         patches.Patch(facecolor="#7A7A7A", edgecolor="#222222", label="Средний уровень (60–79%)"),
@@ -227,6 +294,28 @@ class GeniusArsenal:
     def __init__(self, knowledge_base: dict = None, dependencies: dict = None):
         self.knowledge_base = (knowledge_base or DEFAULT_KNOWLEDGE_BASE).copy()
         self.dependencies = (dependencies or SKILL_DEPENDENCIES).copy()
+
+    def find_shortest_path_to_genius(self, goal: str = "Стать Гением", mastered_threshold: int = 75) -> dict:
+        """Находит кратчайший путь от текущих знаний студента до цели с помощью алгоритма Дейкстры (Задание 33)."""
+        res = dijkstra_shortest_path(
+            self.dependencies,
+            self.knowledge_base,
+            goal=goal,
+            mastered_threshold=mastered_threshold
+        )
+        print(f"\n🧭 === АЛГОРИТМ ДЕЙКСТРЫ: КРАТЧАЙШИЙ ПУТЬ ДО ЦЕЛИ «{goal}» ===")
+        print(f"📚 Освоенных базовых узлов (владение ≥ {mastered_threshold}%): {res['mastered_count']}")
+        print(f"⚡ Минимальное количество шагов (новых этапов): {res['steps']}")
+        print("🗺️ Оптимальный маршрут:")
+        for idx, step_node in enumerate(res["path"]):
+            if step_node == goal:
+                status = "ФИНАЛЬНАЯ ЦЕЛЬ 🏆"
+            else:
+                m = self.knowledge_base.get(step_node, 0)
+                status = f"уже освоено ({m}%)" if m >= mastered_threshold else f"изучить (сейчас {m}%)"
+            prefix = "Старт:" if idx == 0 else f"Шаг {idx}:"
+            print(f"   {prefix:<7} {step_node} [{status}]")
+        return res
 
     def get_prerequisites(self, skill_name: str) -> list:
         """Возвращает список базовых навыков, необходимых для изучения skill_name."""
@@ -279,9 +368,10 @@ class GeniusArsenal:
 
 if __name__ == "__main__":
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    print("🔗 Зависимости для «Основы машинного обучения»:", arsenal.get_prerequisites("Основы машинного обучения"))
-    plot_skill_dependencies(arsenal.dependencies, arsenal.knowledge_base, save_path="assets/skill_dependencies.png")
+    route = arsenal.find_shortest_path_to_genius(goal="Стать Гением", mastered_threshold=75)
 
     student = Student.load_from_json("data/student_profile.json")
-    student.add_diary_entry("Построен направленный граф зависимостей навыков (Задание 32)")
+    student.add_diary_entry(
+        f"Алгоритм Дейкстры: найден путь до цели «Стать Гением» за {route['steps']} шагов ({' -> '.join(route['path'])})"
+    )
     student.save_to_json("data/student_profile.json")
