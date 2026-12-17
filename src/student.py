@@ -264,13 +264,11 @@ class Student:
         self.log_event(f"СТАРТ СЕМЕСТРА: симуляция на {days} дней (Уровень {start_level}, Статы: {start_stats})")
 
         for day in range(1, days + 1):
-            # 1. Ежедневное начисление базового опыта (15..35 XP) по случайному направлению
             category = random.choice(stat_keys)
             base_xp = random.randint(15, 35)
             earned = self.gain_xp(base_xp, category=category, silent=True)
             total_earned_xp += earned
 
-            # 2. Случайное изменение характеристик за день (-1, 0, +1 или +2 с перевесом в рост)
             changed_stat = random.choice(stat_keys)
             delta = random.choices([-1, 0, 1, 2], weights=[0.20, 0.35, 0.35, 0.10])[0]
             if delta != 0:
@@ -279,16 +277,15 @@ class Student:
             self.update_statuses(silent=True)
             self.check_achievements(silent=True)
 
-            # Сохраняем срез состояния за день
             self.semester_history.append({
                 "day": day,
                 "level": self.level,
                 "xp": self.xp,
+                "cumulative_xp": total_earned_xp,
                 "earned_today": earned,
                 "stats": self.stats.copy()
             })
 
-            # Каждые 25 дней выводим промежуточный чекпоинт
             if day % 25 == 0:
                 print(
                     f"📅 День {day:>3}/{days}: Уровень {self.level} | XP {self.xp}/{self.xp_to_next_level()} | "
@@ -309,6 +306,78 @@ class Student:
         self.log_event(f"ИТОГ СЕМЕСТРА: {summary} | Финальные статы: {self.stats}")
         self.add_diary_entry(summary)
         return self.semester_history
+
+    def plot_semester_progress(self, save_path: str = "assets/semester_progress.png"):
+        """Строит линейный график роста уровня и накопленного опыта за семестр в grayscale (Задание 20)."""
+        if not self.semester_history:
+            self.simulate_semester(days=100)
+
+        days = [item["day"] for item in self.semester_history]
+        levels = [item["level"] for item in self.semester_history]
+
+        # Восстанавливаем или берём накопленный опыт за семестр
+        cum_xp = []
+        running = 0
+        for item in self.semester_history:
+            if "cumulative_xp" in item:
+                cum_xp.append(item["cumulative_xp"])
+            else:
+                running += item.get("earned_today", 0)
+                cum_xp.append(running)
+
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, facecolor="#FFFFFF")
+
+        # Верхний график: Накопленный опыт (XP) по дням
+        ax1.set_facecolor("#F8F8F8")
+        ax1.plot(days, cum_xp, color="#1A1A1A", linewidth=2.3, label="Накопленный опыт (XP)")
+        ax1.fill_between(days, cum_xp, color="#8C8C8C", alpha=0.25)
+        ax1.set_ylabel("Накопленный XP", fontsize=11, fontweight="bold", color="#111111")
+        ax1.set_title(
+            f"Динамика роста персонажа за семестр ({len(days)} дней) — {self.name}",
+            fontsize=13, fontweight="bold", color="#111111", pad=12
+        )
+        ax1.grid(True, linestyle="--", linewidth=0.7, color="#BDBDBD")
+        ax1.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#999999")
+        ax1.tick_params(colors="#222222")
+
+        # Нижний график: Рост уровня персонажа по дням
+        ax2.set_facecolor("#F8F8F8")
+        ax2.step(days, levels, where="post", color="#333333", linewidth=2.3, label="Уровень студента")
+        ax2.scatter(
+            [days[0], days[-1]],
+            [levels[0], levels[-1]],
+            color="#111111",
+            zorder=5,
+            s=45
+        )
+        ax2.annotate(
+            f"Старт: Ур. {levels[0]}",
+            xy=(days[0], levels[0]),
+            xytext=(days[0] + 4, levels[0] + 0.15),
+            fontsize=9.5, fontweight="bold", color="#111111"
+        )
+        ax2.annotate(
+            f"Финиш: Ур. {levels[-1]}",
+            xy=(days[-1], levels[-1]),
+            xytext=(max(1, days[-1] - 18), levels[-1] - 0.35),
+            fontsize=9.5, fontweight="bold", color="#111111"
+        )
+        ax2.set_xlabel("День учебного семестра", fontsize=11, fontweight="bold", color="#111111")
+        ax2.set_ylabel("Уровень", fontsize=11, fontweight="bold", color="#111111")
+        ax2.set_yticks(range(min(levels), max(levels) + 2))
+        ax2.grid(True, linestyle="--", linewidth=0.7, color="#BDBDBD")
+        ax2.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#999999")
+        ax2.tick_params(colors="#222222")
+
+        for ax in (ax1, ax2):
+            for spine in ax.spines.values():
+                spine.set_color("#424242")
+
+        plt.tight_layout()
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+        plt.close(fig)
+        print(f"📈 Линейный график прогресса (grayscale) сохранён в {save_path}")
 
     def take_aptitude_test(self, test_answers: list = None) -> int:
         """Проводит тест на профпригодность из 5 вопросов с валидацией ввода (Задания 13, 16)."""
@@ -755,7 +824,4 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    student.simulate_semester(days=100)
-    print()
-    student.show_profile()
-    student.save_to_json("data/student_profile.json")
+    student.plot_semester_progress("assets/semester_progress.png")
