@@ -325,9 +325,103 @@ def calculate_genius_index(
     return report
 
 
+
+
+# База данных «Великих умов» с примерными Индексами Гениальности (0–1000) (Задание 40)
+GREAT_MINDS_DB = [
+    {
+        "name": "Альберт Эйнштейн",
+        "field": "Теоретическая физика",
+        "genius_index": 985,
+        "signature_stat": "Интеллект"
+    },
+    {
+        "name": "Леонардо да Винчи",
+        "field": "Инженерия, наука и искусство",
+        "genius_index": 975,
+        "signature_stat": "Креативность"
+    },
+    {
+        "name": "Никола Тесла",
+        "field": "Электротехника и изобретательство",
+        "genius_index": 960,
+        "signature_stat": "Креативность"
+    },
+    {
+        "name": "Алан Тьюринг",
+        "field": "Информатика и криптография",
+        "genius_index": 950,
+        "signature_stat": "Интеллект"
+    },
+    {
+        "name": "Ада Лавлейс",
+        "field": "Алгоритмы и программирование",
+        "genius_index": 920,
+        "signature_stat": "Упорство"
+    }
+]
+
+
+def compare_with_great_minds(
+    student: Student,
+    arsenal: GeniusArsenal = None,
+    db_path: str = "data/great_minds.json"
+) -> dict:
+    """Сравнивает Индекс Гениальности студента с базой данных 'Великих умов' (Задание 40)."""
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    with open(db_path, "w", encoding="utf-8") as f:
+        json.dump(GREAT_MINDS_DB, f, ensure_ascii=False, indent=4)
+
+    report = calculate_genius_index(student, arsenal, save_report=True)
+    student_idx = report["genius_index"]
+
+    comparisons = []
+    for mind in GREAT_MINDS_DB:
+        target_idx = mind["genius_index"]
+        proximity_pct = round(min(100.0, (student_idx / target_idx) * 100.0), 1)
+        gap = max(0, target_idx - student_idx)
+        comparisons.append({
+            "name": mind["name"],
+            "field": mind["field"],
+            "target_index": target_idx,
+            "proximity_pct": proximity_pct,
+            "gap": gap
+        })
+
+    # Ближайший ориентир из базы великих умов
+    closest = max(comparisons, key=lambda x: x["proximity_pct"])
+
+    border = "═" * 72
+    print(f"\n╔{border}╗")
+    print(f"║ {f'СРАВНЕНИЕ С ВЕЛИКИМИ УМАМИ (ИНДЕКС СТУДЕНТА: {student_idx}/1000)':^70} ║")
+    print(f"╠{border}╣")
+    for c in comparisons:
+        bar_len = int(c["proximity_pct"] // 10)
+        bar = "█" * bar_len + "░" * (10 - bar_len)
+        status_str = "ДОСТИГНУТО!" if c["gap"] == 0 else f"до цели: -{c['gap']} б."
+        print(
+            f"║ {c['name']:<19} ({c['target_index']} б.) | [{bar}] {c['proximity_pct']:>5.1f}% | {status_str:<16} ║"
+        )
+    print(f"╠{border}╣")
+    print(
+        f"║ Ближайший исторический ориентир: {closest['name']} ({closest['proximity_pct']}% близости)".ljust(71) + "║"
+    )
+    print(f"╚{border}╝")
+    print(f"💾 База данных «Великих умов» сохранена в {db_path}")
+
+    return {
+        "student_index": student_idx,
+        "closest_mind": closest,
+        "comparisons": comparisons
+    }
+
+
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
     arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    res = calculate_genius_index(student, arsenal)
-    student.add_diary_entry(f"Рассчитан Индекс Гениальности: {res['genius_index']}/1000 ({res['rank']})")
+    comp = compare_with_great_minds(student, arsenal)
+    closest = comp["closest_mind"]
+    student.add_diary_entry(
+        f"Сравнение с великими умами: близость к {closest['name']} составляет {closest['proximity_pct']}%"
+    )
     student.save_to_json("data/student_profile.json")
