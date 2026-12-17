@@ -60,6 +60,74 @@
 1. **Сбалансированные множители опыта:** у специализаций *Программист* (Интеллект ×1.3, Упорство ×1.2) и *Аналитик* (Интеллект ×1.4, Упорство ×1.2) суммарный коэффициент получения XP по трём направлениям составляет **3.5** (`1.3 + 1.0 + 1.2` и `1.4 + 0.9 + 1.2`), что выше, чем у *Дизайнера* (`1.0 + 1.4 + 1.1 = 3.5`, но без перекоса в низкий множитель `0.9`).
 2. **Защита от статуса «Выгорание»:** стратегии с достаточным запасом стартового *Упорства* реже опускаются ниже критического порога (`Упорство < 5`), благодаря чему персонаж избегает двукратного штрафа к опыту (`XP ÷ 2`) на длинной дистанции в 100 дней.
 
+### Реализованные модули (Блок 4: Задания 28–36)
+- **База знаний и поиск пробелов (`src/arsenal.py`):** словарь из 20 тем (`data/knowledge_base.json`), поиск тем с владением ниже 50%, сортировка выбором без встроенной `sort()` и бинарный поиск по алфавиту.
+- **Граф зависимостей и алгоритм Дейкстры:** направленный граф навыков (`assets/skill_dependencies.png`, grayscale) и поиск кратчайшего пути от текущих знаний студента до цели «Стать Гением».
+- **Инвентарь инструментов (`src/inventory.py`):** классы `Tool` и `Inventory` (`data/inventory.json`) с добавлением, удалением, использованием предметов и визуализацией RPG-сетки (`assets/inventory_grid.png`, grayscale).
+
+## Архитектура системы
+
+Ниже представлена диаграмма классов основных модулей проекта (`Student`, `GeniusArsenal`, `Inventory`, `Tool`):
+
+```mermaid
+classDiagram
+    class Student {
+        +str name
+        +int age
+        +int level
+        +int xp
+        +str talent
+        +str specialization
+        +dict stats
+        +dict skills
+        +list statuses
+        +list achievements
+        +list diary
+        +allocate_points()
+        +gain_xp()
+        +simulate_semester()
+        +train_skill()
+        +optimize_study_hours()
+        +save_to_json()
+        +load_from_json()
+    }
+
+    class GeniusArsenal {
+        +dict knowledge_base
+        +dict dependencies
+        +get_gaps()
+        +sort_skills_by_mastery()
+        +search_topic()
+        +find_shortest_path_to_genius()
+        +save_to_json()
+    }
+
+    class Inventory {
+        +list items
+        +add_item(tool)
+        +remove_item(name)
+        +use_item(name, student)
+        +plot_inventory_grid()
+        +save_to_json()
+    }
+
+    class Tool {
+        +str name
+        +str description
+        +str stat_name
+        +int stat_bonus
+        +int xp_bonus
+        +int durability
+        +int width
+        +int height
+        +to_dict()
+    }
+
+    Inventory "1" *-- "0..*" Tool : содержит
+    Inventory ..> Student : усиливает
+    GeniusArsenal ..> Student : развивает знания
+```
+
 ## Таблица прогресса (Чеклист из 45 заданий)
 | № | Задание | Статус |
 |---|---|---|
@@ -98,7 +166,7 @@
 | 33 | Задание 33 | ✅ |
 | 34 | Задание 34 | ✅ |
 | 35 | Задание 35 | ✅ |
-| 36 | Задание 36 | ⬜ |
+| 36 | Задание 36 | ✅ |
 | 37 | Задание 37 | ⬜ |
 | 38 | Задание 38 | ⬜ |
 | 39 | Задание 39 | ⬜ |
