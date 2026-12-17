@@ -1,5 +1,6 @@
 from datetime import datetime
 import json
+import math
 import os
 import random
 from unittest.mock import patch
@@ -39,6 +40,21 @@ ACHIEVEMENTS_LIST = [
         "title": "Особый дар",
         "description": "Получен стартовый талант",
         "condition": lambda s: s.talent != "Не определён"
+    },
+    {
+        "title": "Ветеран семестра",
+        "description": "Достигнут 5 уровень и выше",
+        "condition": lambda s: s.level >= 5
+    },
+    {
+        "title": "Мастер навыка",
+        "description": "Хотя бы один навык прокачан до 100%",
+        "condition": lambda s: any(v >= 100 for v in s.skills.values())
+    },
+    {
+        "title": "Ученик мастера",
+        "description": "Найден личный ментор (ускорение навыков ×2)",
+        "condition": lambda s: s.mentor != "Нет ментора"
     }
 ]
 
@@ -146,6 +162,23 @@ APTITUDE_QUESTIONS = [
     }
 ]
 
+# Каталог навыков для изучения (Skill Tree, Задание 21)
+SKILLS_CATALOG = [
+    {"name": "Алгоритмы и структуры данных", "category": "Интеллект", "difficulty": 2, "xp_reward": 80},
+    {"name": "Python и ООП", "category": "Интеллект", "difficulty": 1, "xp_reward": 60},
+    {"name": "UI/UX Прототипирование", "category": "Креативность", "difficulty": 1, "xp_reward": 60},
+    {"name": "Машинное обучение", "category": "Интеллект", "difficulty": 3, "xp_reward": 110},
+    {"name": "Тайм-менеджмент и фокус", "category": "Упорство", "difficulty": 1, "xp_reward": 50}
+]
+
+# Пул менторов для случайной встречи (Задание 22)
+MENTORS_POOL = [
+    "Архитектор ПО (Senior Python Developer)",
+    "Тимлид алгоритмической команды",
+    "Ведущий исследователь Data Science",
+    "Профессор кафедры компьютерных наук"
+]
+
 
 def safe_int_input(prompt: str, min_val: int = None, max_val: int = None) -> int:
     """Безопасный ввод целого числа с проверкой через try/except и циклом валидации (Задание 16)."""
@@ -186,14 +219,18 @@ class Student:
         self.xp_multipliers = {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0}
         self.genius_potential = 0
         self.genius_rank = "Не определён"
+        self.mentor = "Нет ментора"
+        self.skill_speed_multiplier = 1.0
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
             "Упорство": perseverance
         }
+        self.skills = {item["name"]: 0 for item in SKILLS_CATALOG}
         self.statuses = []
         self.achievements = []
         self.diary = []
+        self.semester_history = []
         self.log_path = log_path
         self.update_statuses(silent=True)
 
@@ -246,6 +283,296 @@ class Student:
         self.statuses = new_statuses
         return self.statuses
 
+    def find_mentor(self, max_attempts: int = 6, chance: float = 0.45) -> bool:
+        """Цикл с условием для случайной встречи с ментором, ускоряющим навыки в 2 раза (Задание 22)."""
+        print("\n🧭 === ПОИСК МЕНТОРА НА ПРОФИЛЬНОМ МИТАПЕ ===")
+        attempts = 0
+        mentor_found = False
+
+        while attempts < max_attempts and not mentor_found:
+            attempts += 1
+            roll = random.random()
+            if roll <= chance:
+                mentor_found = True
+                self.mentor = random.choice(MENTORS_POOL)
+                self.skill_speed_multiplier = 2.0
+                print(f"🤝 Попытка #{attempts}: Удача! Вы познакомились с ментором — {self.mentor}!")
+                print("⚡ Бонус ментора активен: скорость изучения всех навыков увеличена в 2 раза (×2.0)!")
+                self.log_event(f"МЕНТОР: Встречен ментор «{self.mentor}» на попытке #{attempts} (ускорение навыков ×2)")
+                self.add_diary_entry(f"Встречен ментор: {self.mentor} (изучение навыков ×2)")
+                self.check_achievements()
+            else:
+                print(f"🔍 Попытка #{attempts}/{max_attempts}: Пока подходящего наставника не встретилось, продолжаем поиск...")
+
+        if not mentor_found:
+            print("ℹ️ В этот раз ментора встретить не удалось. Попробуйте заглянуть на следующий митап!")
+            self.log_event(f"МЕНТОР: Поиск завершён без результата после {attempts} попыток")
+
+        return mentor_found
+
+    def train_skill(self, skill_name: str, hours_per_session: int = 2) -> int:
+        """В цикле прокачивает выбранный навык от текущего уровня до 100% с учётом ментора (Задания 21, 22)."""
+        skill_meta = next((item for item in SKILLS_CATALOG if item["name"] == skill_name), None)
+        if skill_meta is None:
+            available = ", ".join([s["name"] for s in SKILLS_CATALOG])
+            print(f"❌ Навык «{skill_name}» не найден. Доступные: {available}")
+            return 0
+
+        if skill_name not in self.skills:
+            self.skills[skill_name] = 0
+
+        current = self.skills[skill_name]
+        if current >= 100:
+            print(f"✅ Навык «{skill_name}» уже полностью изучен (100/100)!")
+            return 0
+
+        mentor_note = f" | Ментор: {self.mentor} (скорость ×{self.skill_speed_multiplier:.0f})" if self.skill_speed_multiplier > 1.0 else ""
+        print(f"\n📖 === ИЗУЧЕНИЕ НАВЫКА: «{skill_name}» (Старт: {current}/100{mentor_note}) ===")
+        difficulty = skill_meta["difficulty"]
+        category = skill_meta["category"]
+        stat_bonus = max(1, self.stats.get(category, 10) // 6)
+
+        sessions = 0
+        total_hours = 0
+
+        while self.skills[skill_name] < 100:
+            sessions += 1
+            total_hours += hours_per_session
+            base_gain = max(6, round((14 + stat_bonus) / difficulty))
+            raw_gain = (base_gain + random.randint(0, 4)) * self.skill_speed_multiplier
+            gain = min(100 - self.skills[skill_name], round(raw_gain))
+            self.skills[skill_name] += gain
+
+            bar_len = self.skills[skill_name] // 5
+            bar = "█" * bar_len + "░" * (20 - bar_len)
+            print(f"   Сессия #{sessions:>2} (+{hours_per_session} ч.): [{bar}] {self.skills[skill_name]:>3}/100 (+{gain}%)")
+
+        print(f"🎓 Навык «{skill_name}» полностью освоен (100/100) за {sessions} сессий ({total_hours} уч. часов)!")
+        self.log_event(f"НАВЫК ОСВОЕН: «{skill_name}» (100/100 за {total_hours} часов, множитель ×{self.skill_speed_multiplier})")
+        self.gain_xp(skill_meta["xp_reward"], category=category)
+        self.add_diary_entry(f"Изучен навык «{skill_name}» на 100% ({total_hours} ч.)")
+        self.check_achievements()
+        return total_hours
+
+    def optimize_study_hours(self, total_hours: int = 20, hours_per_session: int = 2, apply_plan: bool = True) -> dict:
+        """Распределяет бюджет часов между навыками (DP-рюкзак) для максимизации XP и уровня (Задание 23)."""
+        print(f"\n🧮 === ОПТИМИЗАЦИЯ УЧЕБНОГО ВРЕМЕНИ (БЮДЖЕТ: {total_hours} ЧАСОВ) ===")
+        self.update_statuses(silent=True)
+
+        candidates = []
+        for meta in SKILLS_CATALOG:
+            name = meta["name"]
+            current = self.skills.get(name, 0)
+            if current >= 100:
+                continue
+
+            remaining_pct = 100 - current
+            difficulty = meta["difficulty"]
+            category = meta["category"]
+            stat_bonus = max(1, self.stats.get(category, 10) // 6)
+            avg_gain_per_session = (max(6, round((14 + stat_bonus) / difficulty)) + 2) * self.skill_speed_multiplier
+            est_sessions = max(1, math.ceil(remaining_pct / avg_gain_per_session))
+            est_hours = est_sessions * hours_per_session
+
+            # Эффективная награда XP с учётом специализации и статусов
+            mult = self.xp_multipliers.get(category, 1.0)
+            eff_xp = meta["xp_reward"] * mult
+            if "Одаренный" in self.statuses:
+                eff_xp *= 1.25
+            if "Выгорание" in self.statuses:
+                eff_xp /= 2
+            eff_xp = round(eff_xp)
+
+            candidates.append({
+                "name": name,
+                "category": category,
+                "est_hours": est_hours,
+                "eff_xp": eff_xp,
+                "efficiency": round(eff_xp / est_hours, 2)
+            })
+
+        if not candidates:
+            print("🎉 Все навыки в каталоге уже освоены на 100%!")
+            return {"selected_skills": [], "used_hours": 0, "expected_xp": 0}
+
+        # Динамическое программирование (0-1 Knapsack) по бюджету часов
+        n = len(candidates)
+        dp = [[0] * (total_hours + 1) for _ in range(n + 1)]
+
+        for i in range(1, n + 1):
+            w = candidates[i - 1]["est_hours"]
+            v = candidates[i - 1]["eff_xp"]
+            for h in range(total_hours + 1):
+                dp[i][h] = dp[i - 1][h]
+                if w <= h and dp[i - 1][h - w] + v > dp[i][h]:
+                    dp[i][h] = dp[i - 1][h - w] + v
+
+        # Восстанавливаем оптимальный набор навыков
+        selected = []
+        rem_h = total_hours
+        for i in range(n, 0, -1):
+            if dp[i][rem_h] != dp[i - 1][rem_h]:
+                item = candidates[i - 1]
+                selected.append(item)
+                rem_h -= item["est_hours"]
+        selected.reverse()
+
+        used_hours = sum(x["est_hours"] for x in selected)
+        expected_xp = sum(x["eff_xp"] for x in selected)
+
+        print("📋 Оптимальный учебный план:")
+        for idx, item in enumerate(selected, 1):
+            print(
+                f"   {idx}. {item['name']} — ~{item['est_hours']} ч. | "
+                f"Награда: +{item['eff_xp']} XP ({item['efficiency']} XP/час)"
+            )
+        print(f"⏱️ Итого запланировано: {used_hours} из {total_hours} ч. | Ожидаемый прирост: +{expected_xp} XP")
+        self.log_event(
+            f"ОПТИМИЗАЦИЯ: План на {used_hours}/{total_hours} ч. ({len(selected)} навыков, прогноз +{expected_xp} XP)"
+        )
+
+        if apply_plan and selected:
+            start_lvl = self.level
+            for item in selected:
+                self.train_skill(item["name"], hours_per_session=hours_per_session)
+            print(f"🚀 Учебный план выполнен! Уровень персонажа: {start_lvl} -> {self.level}")
+
+        return {
+            "selected_skills": [x["name"] for x in selected],
+            "used_hours": used_hours,
+            "expected_xp": expected_xp
+        }
+
+    def show_skills(self):
+        """Выводит список всех навыков из Skill Tree и текущий прогресс их изучения."""
+        border = "═" * 54
+        print(f"╔{border}╗")
+        print(f"║ {'ДЕРЕВО НАВЫКОВ (SKILL TREE)':^52} ║")
+        print(f"╠{border}╣")
+        for skill_name, progress in self.skills.items():
+            bar_len = progress // 10
+            bar = "█" * bar_len + "░" * (10 - bar_len)
+            print(f"║ {skill_name:<33} [{bar}] {progress:>3}% ║")
+        print(f"╚{border}╝")
+
+    def simulate_semester(self, days: int = 100) -> list:
+        """Симулирует N дней обучения: ежедневно начисляет опыт и случайно меняет статы (Задание 19)."""
+        print(f"\n📚 === СИМУЛЯЦИЯ УЧЕБНОГО СЕМЕСТРА ({days} ДНЕЙ) ===")
+        start_level = self.level
+        start_stats = self.stats.copy()
+        self.semester_history = []
+        total_earned_xp = 0
+        stat_keys = list(self.stats.keys())
+
+        self.log_event(f"СТАРТ СЕМЕСТРА: симуляция на {days} дней (Уровень {start_level}, Статы: {start_stats})")
+
+        for day in range(1, days + 1):
+            category = random.choice(stat_keys)
+            base_xp = random.randint(15, 35)
+            earned = self.gain_xp(base_xp, category=category, silent=True)
+            total_earned_xp += earned
+
+            changed_stat = random.choice(stat_keys)
+            delta = random.choices([-1, 0, 1, 2], weights=[0.20, 0.35, 0.35, 0.10])[0]
+            if delta != 0:
+                self._change_stat(changed_stat, delta, reason=f"День семестра #{day}")
+
+            self.update_statuses(silent=True)
+            self.check_achievements(silent=True)
+
+            self.semester_history.append({
+                "day": day,
+                "level": self.level,
+                "xp": self.xp,
+                "cumulative_xp": total_earned_xp,
+                "earned_today": earned,
+                "stats": self.stats.copy()
+            })
+
+            if day % 25 == 0:
+                print(
+                    f"📅 День {day:>3}/{days}: Уровень {self.level} | XP {self.xp}/{self.xp_to_next_level()} | "
+                    f"Инт: {self.stats['Интеллект']}, Креат: {self.stats['Креативность']}, Упор: {self.stats['Упорство']}"
+                )
+
+        summary = (
+            f"Завершён семестр ({days} дн.): Ур. {start_level} -> {self.level}, "
+            f"набрано {total_earned_xp} XP"
+        )
+        print(f"\n✅ {summary}")
+        print("📊 Изменение характеристик за семестр:")
+        for k in stat_keys:
+            diff = self.stats[k] - start_stats[k]
+            sign = "+" if diff >= 0 else ""
+            print(f"   • {k}: {start_stats[k]} -> {self.stats[k]} ({sign}{diff})")
+
+        self.log_event(f"ИТОГ СЕМЕСТРА: {summary} | Финальные статы: {self.stats}")
+        self.add_diary_entry(summary)
+        return self.semester_history
+
+    def plot_semester_progress(self, save_path: str = "assets/semester_progress.png"):
+        """Строит линейный график роста уровня и накопленного опыта за семестр в grayscale (Задание 20)."""
+        if not self.semester_history:
+            self.simulate_semester(days=100)
+
+        days = [item["day"] for item in self.semester_history]
+        levels = [item["level"] for item in self.semester_history]
+
+        cum_xp = []
+        running = 0
+        for item in self.semester_history:
+            if "cumulative_xp" in item:
+                cum_xp.append(item["cumulative_xp"])
+            else:
+                running += item.get("earned_today", 0)
+                cum_xp.append(running)
+
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, facecolor="#FFFFFF")
+
+        ax1.set_facecolor("#F8F8F8")
+        ax1.plot(days, cum_xp, color="#1A1A1A", linewidth=2.3, label="Накопленный опыт (XP)")
+        ax1.fill_between(days, cum_xp, color="#8C8C8C", alpha=0.25)
+        ax1.set_ylabel("Накопленный XP", fontsize=11, fontweight="bold", color="#111111")
+        ax1.set_title(
+            f"Динамика роста персонажа за семестр ({len(days)} дней) — {self.name}",
+            fontsize=13, fontweight="bold", color="#111111", pad=12
+        )
+        ax1.grid(True, linestyle="--", linewidth=0.7, color="#BDBDBD")
+        ax1.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#999999")
+        ax1.tick_params(colors="#222222")
+
+        ax2.set_facecolor("#F8F8F8")
+        ax2.step(days, levels, where="post", color="#333333", linewidth=2.3, label="Уровень студента")
+        ax2.scatter([days[0], days[-1]], [levels[0], levels[-1]], color="#111111", zorder=5, s=45)
+        ax2.annotate(
+            f"Старт: Ур. {levels[0]}",
+            xy=(days[0], levels[0]),
+            xytext=(days[0] + 4, levels[0] + 0.15),
+            fontsize=9.5, fontweight="bold", color="#111111"
+        )
+        ax2.annotate(
+            f"Финиш: Ур. {levels[-1]}",
+            xy=(days[-1], levels[-1]),
+            xytext=(max(1, days[-1] - 18), levels[-1] - 0.35),
+            fontsize=9.5, fontweight="bold", color="#111111"
+        )
+        ax2.set_xlabel("День учебного семестра", fontsize=11, fontweight="bold", color="#111111")
+        ax2.set_ylabel("Уровень", fontsize=11, fontweight="bold", color="#111111")
+        ax2.set_yticks(range(min(levels), max(levels) + 2))
+        ax2.grid(True, linestyle="--", linewidth=0.7, color="#BDBDBD")
+        ax2.legend(loc="upper left", frameon=True, facecolor="#FFFFFF", edgecolor="#999999")
+        ax2.tick_params(colors="#222222")
+
+        for ax in (ax1, ax2):
+            for spine in ax.spines.values():
+                spine.set_color("#424242")
+
+        plt.tight_layout()
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+        plt.close(fig)
+        print(f"📈 Линейный график прогресса (grayscale) сохранён в {save_path}")
+
     def take_aptitude_test(self, test_answers: list = None) -> int:
         """Проводит тест на профпригодность из 5 вопросов с валидацией ввода (Задания 13, 16)."""
         print("\n🧠 === ТЕСТ НА ПРОФПРИГОДНОСТЬ И ПОТЕНЦИАЛ ГЕНИЯ ===")
@@ -295,7 +622,7 @@ class Student:
         self.add_diary_entry(f"Выбрана специализация «{self.specialization}» ({mult_str})")
         return True
 
-    def gain_xp(self, base_xp: int, category: str = "Интеллект"):
+    def gain_xp(self, base_xp: int, category: str = "Интеллект", silent: bool = False) -> int:
         """Начисляет опыт с учётом специализации, штрафа «Выгорание» и бонуса «Одаренный»."""
         self.update_statuses(silent=True)
         mult = self.xp_multipliers.get(category, 1.0)
@@ -312,15 +639,20 @@ class Student:
 
         earned_xp = round(earned_xp)
         self.xp += earned_xp
-        print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
+        if not silent:
+            print(f"✨ Получено {earned_xp} XP ({', '.join(notes)}). Всего XP: {self.xp}/{self.xp_to_next_level()}")
         self.log_event(f"ОПЫТ: +{earned_xp} XP ({', '.join(notes)}), текущий прогресс {self.xp}/{self.xp_to_next_level()} XP")
 
         while self.xp >= self.xp_to_next_level():
             self.xp -= self.xp_to_next_level()
             self.level += 1
-            print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
+            if not silent:
+                print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
             self.log_event(f"УРОВЕНЬ ПОВЫШЕН: достигнут уровень {self.level}")
-            self.add_diary_entry(f"Достигнут {self.level} уровень!")
+            if not silent:
+                self.add_diary_entry(f"Достигнут {self.level} уровень!")
+
+        return earned_xp
 
     def play_guess_number(self, max_num: int = 20, max_attempts: int = 4, test_guesses: list = None) -> bool:
         """Мини-игра 'Угадай число' с циклом while и защитой ввода (Задания 12, 16)."""
@@ -440,7 +772,7 @@ class Student:
         self.check_achievements()
         return event
 
-    def check_achievements(self) -> list:
+    def check_achievements(self, silent: bool = False) -> list:
         """Проверяет условия достижений и добавляет новые в профиль студента."""
         newly_unlocked = []
         for ach in ACHIEVEMENTS_LIST:
@@ -448,10 +780,11 @@ class Student:
             if title not in self.achievements and ach["condition"](self):
                 self.achievements.append(title)
                 newly_unlocked.append(title)
-                print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
+                if not silent:
+                    print(f"🏆 Получено достижение: «{title}» — {ach['description']}!")
                 self.log_event(f"ДОСТИЖЕНИЕ: Открыта ачивка «{title}» ({ach['description']})")
 
-        if not newly_unlocked:
+        if not newly_unlocked and not silent:
             print("ℹ️ Новых достижений пока не открыто.")
         return newly_unlocked
 
@@ -503,10 +836,14 @@ class Student:
             "xp_multipliers": self.xp_multipliers,
             "genius_potential": self.genius_potential,
             "genius_rank": self.genius_rank,
+            "mentor": self.mentor,
+            "skill_speed_multiplier": self.skill_speed_multiplier,
             "statuses": self.statuses,
             "stats": self.stats,
+            "skills": self.skills,
             "achievements": self.achievements,
-            "diary": self.diary
+            "diary": self.diary,
+            "semester_history": self.semester_history
         }
         with open(filepath, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
@@ -535,8 +872,13 @@ class Student:
         student.xp_multipliers = data.get("xp_multipliers", {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0})
         student.genius_potential = data.get("genius_potential", 0)
         student.genius_rank = data.get("genius_rank", "Не определён")
+        student.mentor = data.get("mentor", "Нет ментора")
+        student.skill_speed_multiplier = data.get("skill_speed_multiplier", 1.0)
+        saved_skills = data.get("skills", {})
+        student.skills.update(saved_skills)
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
+        student.semester_history = data.get("semester_history", [])
         student.update_statuses(silent=True)
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
         return student
@@ -554,6 +896,7 @@ class Student:
         print(f"║ Имя:          {self.name:<38} ║")
         print(f"║ Возраст:      {self.age:<38} ║")
         print(f"║ Специализ.:   {self.specialization:<38} ║")
+        print(f"║ Ментор:       {self.mentor:<38} ║")
         print(f"║ Множители XP: {mult_text:<38} ║")
         print(f"║ Статусы:      {status_text:<38} ║")
         print(f"║ Потенциал:    {pot_text:<38} ║")
@@ -683,7 +1026,8 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    print("\n--- Тест автоматического логирования в data/game_log.txt (Задание 17) ---")
-    student.trigger_daily_event()
-    student.gain_xp(60, category="Интеллект")
+    # Автоматически распределяем 20 учебных часов для максимизации XP и уровня
+    student.optimize_study_hours(total_hours=20, apply_plan=True)
+    print()
+    student.show_skills()
     student.save_to_json("data/student_profile.json")
