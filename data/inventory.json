@@ -1,0 +1,18 @@
+[
+    {
+        "name": "Ноутбук",
+        "description": "Рабочая станция для кода и ML",
+        "stat_name": "Интеллект",
+        "stat_bonus": 2,
+        "xp_bonus": 50,
+        "durability": 9
+    },
+    {
+        "name": "Доступ в интернет",
+        "description": "Безлимитный доступ к документации",
+        "stat_name": "Упорство",
+        "stat_bonus": 1,
+        "xp_bonus": 30,
+        "durability": 8
+    }
+]
