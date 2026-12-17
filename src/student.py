@@ -1,4 +1,6 @@
 import random
+import numpy as np
+import matplotlib.pyplot as plt
 
 
 class Student:
@@ -60,6 +62,43 @@ class Student:
 
         print(f"🎲 Выпал стартовый талант: {self.talent}!")
 
+    def plot_stats_radar(self, save_path: str = "assets/starting_stats.png"):
+        """Строит лепестковую диаграмму характеристик строго в оттенках серого (grayscale)."""
+        labels = list(self.stats.keys())
+        values = list(self.stats.values())
+
+        num_vars = len(labels)
+        angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
+
+        # Замыкаем контур многоугольника
+        values_closed = values + values[:1]
+        angles_closed = angles + angles[:1]
+
+        fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True), facecolor="#FFFFFF")
+        ax.set_facecolor("#F7F7F7")
+
+        # Отрисовка контура и заливки строго в чёрно-серой гамме
+        ax.plot(angles_closed, values_closed, color="#1A1A1A", linewidth=2.2, linestyle="-", marker="o", markersize=6)
+        ax.fill(angles_closed, values_closed, color="#7A7A7A", alpha=0.35)
+
+        # Настройка осей и подписей
+        ax.set_theta_offset(np.pi / 2)
+        ax.set_theta_direction(-1)
+        ax.set_thetagrids(np.degrees(angles), [f"{lbl}\n({val})" for lbl, val in zip(labels, values)], fontsize=11, color="#111111", fontweight="bold")
+
+        max_val = max(values) + 4
+        ax.set_ylim(0, max_val)
+        ax.yaxis.grid(True, color="#BDBDBD", linestyle="--", linewidth=0.8)
+        ax.xaxis.grid(True, color="#9E9E9E", linestyle="-", linewidth=0.8)
+        ax.spines["polar"].set_color("#424242")
+        ax.tick_params(axis="y", colors="#555555", labelsize=9)
+
+        plt.title(f"Стартовые характеристики: {self.name} (Ур. {self.level})", size=13, color="#111111", fontweight="bold", pad=20)
+        plt.tight_layout()
+        plt.savefig(save_path, dpi=150, facecolor="#FFFFFF")
+        plt.close(fig)
+        print(f"📊 Лепестковая диаграмма (grayscale) сохранена в {save_path}")
+
     def show_profile(self):
         border = "═" * 54
         print(f"╔{border}╗")
@@ -98,5 +137,5 @@ if __name__ == "__main__":
     student = Student(name="Алексей", age=19)
     student.allocate_points(4, 3, 3)
     student.apply_random_talent()
-    print()
     student.show_profile()
+    student.plot_stats_radar()
