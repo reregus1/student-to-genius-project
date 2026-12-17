@@ -148,6 +148,41 @@ class Student:
             print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
             self.add_diary_entry(f"Достигнут {self.level} уровень!")
 
+    def play_guess_number(self, max_num: int = 20, max_attempts: int = 4, test_guesses: list = None) -> bool:
+        """Мини-игра 'Угадай число' с циклом while (Задание 12)."""
+        secret = random.randint(1, max_num)
+        attempts = 0
+        print(f"\n🎮 Мини-игра «Угадай число» от 1 до {max_num}! У вас {max_attempts} попыток.")
+
+        while attempts < max_attempts:
+            if test_guesses is not None and attempts < len(test_guesses):
+                guess = test_guesses[attempts]
+                print(f"Попытка {attempts + 1}/{max_attempts}: {guess}")
+            else:
+                try:
+                    guess = int(input(f"Попытка {attempts + 1}/{max_attempts}. Введите число: "))
+                except ValueError:
+                    print("⚠️ Введите целое число!")
+                    continue
+
+            attempts += 1
+
+            if guess == secret:
+                print(f"🎯 Поздравляем! Вы угадали число {secret} за {attempts} попыток!")
+                self.gain_xp(40, category="Интеллект")
+                self.add_diary_entry(f"Победа в мини-игре «Угадай число» (+опыт)")
+                return True
+            elif guess < secret:
+                print("🔼 Загаданное число больше.")
+            else:
+                print("🔽 Загаданное число меньше.")
+
+        # Поражение: отнимаем 1 очко Упорства
+        self.stats["Упорство"] = max(0, self.stats["Упорство"] - 1)
+        print(f"💥 Попытки закончились! Было загадано число {secret}. Упорство -1 (теперь {self.stats['Упорство']}).")
+        self.add_diary_entry(f"Поражение в мини-игре «Угадай число» (Упорство -1)")
+        return False
+
     def add_diary_entry(self, event: str, date_str: str = None):
         """Добавляет строковую запись с датой и событием в дневник студента (Задание 8)."""
         if date_str is None:
@@ -385,9 +420,8 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    print("\n--- Выбор специализации и проверка множителей XP (Задание 11) ---")
-    student.choose_specialization("Программист")
-    student.gain_xp(50, category="Интеллект")  # 50 * 1.3 = 65 XP
+    print("\n--- Тест мини-игры «Угадай число» (Задание 12) ---")
+    student.play_guess_number(max_num=10, max_attempts=3, test_guesses=[5, 8, 3])
     print()
     student.show_profile()
     student.save_to_json("data/student_profile.json")
