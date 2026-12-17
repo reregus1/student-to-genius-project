@@ -4,7 +4,7 @@ import random
 import sys
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from src.student import Student
+from src.student import Student, safe_int_input
 from src.arsenal import GeniusArsenal
 
 
@@ -47,6 +47,58 @@ PROJECT_TEMPLATES = {
     ]
 }
 
+# Пул случайных вопросов экзаменационной комиссии (Задание 38)
+DEFENSE_QUESTIONS = [
+    {
+        "question": "Вопрос от председателя комиссии: Как ваша система поведет себя при росте данных в 100 раз?",
+        "options": [
+            ("Опираюсь на асимптотику O(N log N) и индексацию структур данных", "Интеллект", 3),
+            ("Сделаю наглядную пагинацию и прогрессивную загрузку интерфейса", "Креативность", 2),
+            ("Добавлю стандартное кэширование результатов", "Интеллект", 1)
+        ]
+    },
+    {
+        "question": "Вопрос от эксперта по продукту: В чем главная уникальность вашего решения?",
+        "options": [
+            ("Нестандартная геймификация и адаптивная визуализация путей развития", "Креативность", 3),
+            ("Строгая математическая модель оптимизации и графовые алгоритмы", "Интеллект", 3),
+            ("Простой и понятный консольный интерфейс", "Креативность", 1)
+        ]
+    },
+    {
+        "question": "Вопрос от технического архитектора: Почему выбран именно этот стек технологий?",
+        "options": [
+            ("Он обеспечивает баланс скорости разработки, модульности и аналитики", "Интеллект", 3),
+            ("Позволяет быстро прототипировать нестандартные визуальные сценарии", "Креативность", 2),
+            ("Это самый популярный стек из учебника", "Интеллект", 1)
+        ]
+    },
+    {
+        "question": "Вопрос на стрессоустойчивость: Что делать, если пользователь введет некорректные данные?",
+        "options": [
+            ("Внедрена многоуровневая валидация try/except и дружелюбные подсказки UX", "Креативность", 3),
+            ("Строгая типизация входных параметров и автоматическое логирование сбоев", "Интеллект", 3),
+            ("Программа попросит перезапустить скрипт", "Интеллект", 1)
+        ]
+    },
+    {
+        "question": "Вопрос от приглашенного ментора: Как вы планируете развивать проект дальше?",
+        "options": [
+            ("Внедрю ML-модель персонализации и интерактивный веб-дашборд", "Креативность", 3),
+            ("Оптимизирую ядро симуляций и добавлю распределенные вычисления", "Интеллект", 3),
+            ("Добавлю еще пару новых достижений", "Креативность", 1)
+        ]
+    },
+    {
+        "question": "Вопрос по алгоритмам: Как вы обосновываете выбор алгоритма поиска пути?",
+        "options": [
+            ("Алгоритм Дейкстры гарантирует глобальный оптимум на взвешенном графе", "Интеллект", 3),
+            ("Визуальный граф позволяет пользователю самому менять веса приоритетов", "Креативность", 2),
+            ("Он быстрее полного перебора на больших списках", "Интеллект", 2)
+        ]
+    }
+]
+
 
 def generate_final_project(
     student: Student,
@@ -56,11 +108,9 @@ def generate_final_project(
     """Генерирует идею Финального проекта на основе характеристик и изученных навыков (Задание 37)."""
     arsenal = arsenal or GeniusArsenal.load_from_json("data/knowledge_base.json")
 
-    # 1. Определяем ведущую характеристику студента
     dominant_stat = max(student.stats.items(), key=lambda item: item[1])[0]
     dominant_val = student.stats[dominant_stat]
 
-    # 2. Собираем стек из изученных навыков (skills == 100 или knowledge_base >= 75)
     mastered_skills = [name for name, pct in student.skills.items() if pct >= 75]
     strong_topics = [
         topic for topic, lvl in sorted(arsenal.knowledge_base.items(), key=lambda x: x[1], reverse=True)
@@ -77,7 +127,6 @@ def generate_final_project(
     if not tech_stack:
         tech_stack = ["Python и ООП", "Работа с файлами (JSON, CSV)"]
 
-    # 3. Выбираем шаблон проекта под ведущую характеристику и специализацию
     template = random.choice(PROJECT_TEMPLATES[dominant_stat])
     complexity = "Высокая (Уровень Гения)" if (student.level >= 5 and dominant_val >= 15) else "Средняя (Продвинутый курс)"
 
@@ -99,33 +148,98 @@ def generate_final_project(
     with open(save_path, "w", encoding="utf-8") as f:
         json.dump(project, f, ensure_ascii=False, indent=4)
 
-    border = "═" * 68
-    print(f"╔{border}╗")
-    print(f"║ {'ГЕНЕРАТОР ФИНАЛЬНОГО ПРОЕКТА (ЗАДАНИЕ 37)':^66} ║")
-    print(f"╠{border}╣")
-    print(f"║ Студент:       {project['student_name']} (Ур. {project['student_level']}, {project['specialization']})".ljust(67) + "║")
-    print(f"║ Ведущий стат:  {project['dominant_stat']:<51} ║")
-    print(f"║ Направление:   {project['domain']:<51} ║")
-    print(f"║ Сложность:     {project['complexity']:<51} ║")
-    print(f"╠{border}╣")
-    print(f"║ ТЕМА ПРОЕКТА:                                                      ║")
-    print(f"║ • {project['title']:<64} ║")
-    print(f"║ ЦЕЛЬ:                                                              ║")
-    print(f"║ • {project['goal']:<64} ║")
-    print(f"╠{border}╣")
-    print(f"║ СТЕК ИЗ ИЗУЧЕННЫХ НАВЫКОВ:                                         ║")
-    for tech in project["tech_stack"]:
-        print(f"║   ✓ {tech:<62} ║")
-    print(f"╚{border}╝")
-    print(f"💾 Идея финального проекта сохранена в {save_path}")
-
     return project
+
+
+def defend_final_project(
+    student: Student,
+    project_path: str = "data/final_project.json",
+    num_questions: int = 4,
+    test_answers: list = None
+) -> dict:
+    """Мини-игра 'Защита проекта': успех зависит от Интеллекта и Креативности студента (Задание 38)."""
+    if os.path.exists(project_path):
+        with open(project_path, "r", encoding="utf-8") as f:
+            project = json.load(f)
+    else:
+        project = generate_final_project(student, save_path=project_path)
+
+    intel = student.stats.get("Интеллект", 10)
+    creat = student.stats.get("Креативность", 10)
+
+    # Базовый бонус подготовки от Интеллекта и Креативности
+    stat_bonus_total = round((intel * 0.6 + creat * 0.6), 1)
+    # Шанс убедить комиссию при ответе (зависит от суммы Интеллекта и Креативности, макс. 98%)
+    base_success_chance = min(98, max(35, 30 + (intel + creat) * 2))
+
+    border = "═" * 68
+    print(f"\n╔{border}╗")
+    print(f"║ {'МИНИ-ИГРА: ЗАЩИТА ФИНАЛЬНОГО ПРОЕКТА (ЗАДАНИЕ 38)':^66} ║")
+    print(f"╠{border}╣")
+    print(f"║ Тема: {project['title'][:60]:<60} ║")
+    print(f"║ Показатели защиты: Интеллект = {intel}, Креативность = {creat}".ljust(67) + "║")
+    print(f"║ Бонус статов: +{stat_bonus_total} баллов | Базовая уверенность: {base_success_chance}%".ljust(67) + "║")
+    print(f"╚{border}╝")
+
+    selected_questions = random.sample(DEFENSE_QUESTIONS, k=min(num_questions, len(DEFENSE_QUESTIONS)))
+    answer_points = 0
+    max_possible = num_questions * 5 + stat_bonus_total
+
+    for idx, q_item in enumerate(selected_questions):
+        print(f"\n🎤 [{idx + 1}/{num_questions}] {q_item['question']}")
+        for opt_idx, (opt_text, focus_stat, base_pts) in enumerate(q_item["options"], 1):
+            print(f"   {opt_idx}) {opt_text} [опора на: {focus_stat}]")
+
+        if test_answers is not None and idx < len(test_answers):
+            choice = test_answers[idx]
+            print(f"Выбран ответ: {choice}")
+        else:
+            choice = safe_int_input("Ваш ответ комиссии (1-3): ", min_val=1, max_val=len(q_item["options"]))
+
+        opt_text, focus_stat, base_pts = q_item["options"][choice - 1]
+        # Профильный бонус, если выбранный ответ опирается на сильный стат студента (>= 14)
+        stat_val = student.stats.get(focus_stat, 10)
+        synergy_bonus = 2 if stat_val >= 16 else (1 if stat_val >= 12 else 0)
+        round_score = base_pts + synergy_bonus
+        answer_points += round_score
+
+        print(f"   💬 Оценка раунда: +{round_score} балл(ов) (база {base_pts} + бонус «{focus_stat}» +{synergy_bonus})")
+
+    total_score = round(answer_points + stat_bonus_total, 1)
+    passing_threshold = round(max_possible * 0.65, 1)
+    passed = total_score >= passing_threshold
+
+    print(f"\n📊 === ИТОГИ ЗАЩИТЫ ПРОЕКТА ===")
+    print(f"Набрано баллов: {total_score} / {max_possible} (проходной порог: {passing_threshold})")
+
+    if passed:
+        grade = "Отлично (5)" if total_score >= max_possible * 0.85 else "Хорошо (4)"
+        project["status"] = f"Защищён ({grade})"
+        project["defense_score"] = total_score
+        print(f"🏆 ПОЗДРАВЛЯЕМ! Проект успешно защищён! Оценка комиссии: {grade}.")
+        student.log_event(f"ЗАЩИТА ПРОЕКТА: Успешно ({grade}, {total_score}/{max_possible} баллов)")
+        student.gain_xp(project.get("xp_reward", 250), category="Интеллект")
+        student.add_diary_entry(f"Защищён Финальный проект «{project['title']}» — {grade} ({total_score} б.)")
+    else:
+        project["status"] = "Отправлен на доработку"
+        project["defense_score"] = total_score
+        print("⚠️ Комиссия отправила проект на доработку. Прокачайте Интеллект или Креативность и попробуйте снова!")
+        student.log_event(f"ЗАЩИТА ПРОЕКТА: Не пройдена ({total_score}/{max_possible} баллов)")
+        student.add_diary_entry(f"Попытка защиты проекта: {total_score}/{max_possible} б. (требуется доработка)")
+
+    with open(project_path, "w", encoding="utf-8") as f:
+        json.dump(project, f, ensure_ascii=False, indent=4)
+
+    return {
+        "passed": passed,
+        "score": total_score,
+        "max_score": max_possible,
+        "threshold": passing_threshold,
+        "status": project["status"]
+    }
 
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    arsenal = GeniusArsenal.load_from_json("data/knowledge_base.json")
-    project_idea = generate_final_project(student, arsenal)
-
-    student.add_diary_entry(f"Сгенерирована тема Финального проекта: «{project_idea['title']}»")
+    result = defend_final_project(student, test_answers=[1, 1, 1, 1])
     student.save_to_json("data/student_profile.json")
