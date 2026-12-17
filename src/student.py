@@ -72,6 +72,34 @@ DAILY_EVENTS = [
     }
 ]
 
+# Специализации и коэффициенты получения опыта (Задание 11)
+SPECIALIZATIONS = {
+    "Программист": {
+        "description": "Фокус на разработке кода и алгоритмах",
+        "multipliers": {
+            "Интеллект": 1.3,
+            "Креативность": 1.0,
+            "Упорство": 1.2
+        }
+    },
+    "Дизайнер": {
+        "description": "Фокус на визуале, UX и нестандартных идеях",
+        "multipliers": {
+            "Интеллект": 1.0,
+            "Креативность": 1.4,
+            "Упорство": 1.1
+        }
+    },
+    "Аналитик": {
+        "description": "Фокус на данных, логике и исследованиях",
+        "multipliers": {
+            "Интеллект": 1.4,
+            "Креативность": 0.9,
+            "Упорство": 1.2
+        }
+    }
+}
+
 
 class Student:
     def __init__(self, name: str, age: int, intelligence: int = 10, creativity: int = 10, perseverance: int = 10):
@@ -80,6 +108,8 @@ class Student:
         self.level = 1
         self.xp = 0
         self.talent = "Не определён"
+        self.specialization = "Не выбрана"
+        self.xp_multipliers = {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0}
         self.stats = {
             "Интеллект": intelligence,
             "Креативность": creativity,
@@ -90,6 +120,33 @@ class Student:
 
     def xp_to_next_level(self) -> int:
         return calculate_xp(self.level)
+
+    def choose_specialization(self, spec_name: str) -> bool:
+        """Устанавливает специализацию студента и обновляет коэффициенты XP (Задание 11)."""
+        if spec_name not in SPECIALIZATIONS:
+            print(f"❌ Неизвестная специализация: {spec_name}. Доступны: {', '.join(SPECIALIZATIONS.keys())}")
+            return False
+
+        self.specialization = spec_name
+        self.xp_multipliers = SPECIALIZATIONS[spec_name]["multipliers"].copy()
+        mult_str = ", ".join([f"{k}: x{v}" for k, v in self.xp_multipliers.items()])
+        print(f"🎓 Выбрана специализация: {self.specialization} ({SPECIALIZATIONS[spec_name]['description']})")
+        print(f"📈 Коэффициенты опыта: {mult_str}")
+        self.add_diary_entry(f"Выбрана специализация «{self.specialization}» ({mult_str})")
+        return True
+
+    def gain_xp(self, base_xp: int, category: str = "Интеллект"):
+        """Начисляет опыт с учётом коэффициента выбранной специализации и повышает уровень."""
+        mult = self.xp_multipliers.get(category, 1.0)
+        earned_xp = round(base_xp * mult)
+        self.xp += earned_xp
+        print(f"✨ Получено {earned_xp} XP (база {base_xp} × {mult} по категории «{category}»). Всего XP: {self.xp}/{self.xp_to_next_level()}")
+
+        while self.xp >= self.xp_to_next_level():
+            self.xp -= self.xp_to_next_level()
+            self.level += 1
+            print(f"🎉 LEVEL UP! {self.name} достиг {self.level} уровня!")
+            self.add_diary_entry(f"Достигнут {self.level} уровень!")
 
     def add_diary_entry(self, event: str, date_str: str = None):
         """Добавляет строковую запись с датой и событием в дневник студента (Задание 8)."""
@@ -229,6 +286,8 @@ class Student:
             "level": self.level,
             "xp": self.xp,
             "talent": self.talent,
+            "specialization": self.specialization,
+            "xp_multipliers": self.xp_multipliers,
             "stats": self.stats,
             "achievements": self.achievements,
             "diary": self.diary
@@ -256,6 +315,8 @@ class Student:
         student.level = data.get("level", 1)
         student.xp = data.get("xp", 0)
         student.talent = data.get("talent", "Не определён")
+        student.specialization = data.get("specialization", "Не выбрана")
+        student.xp_multipliers = data.get("xp_multipliers", {"Интеллект": 1.0, "Креативность": 1.0, "Упорство": 1.0})
         student.achievements = data.get("achievements", [])
         student.diary = data.get("diary", [])
         print(f"📂 Профиль успешно загружен из файла: {filepath}")
@@ -264,11 +325,14 @@ class Student:
     def show_profile(self):
         border = "═" * 54
         ach_text = ", ".join(self.achievements) if self.achievements else "Пока нет"
+        mult_text = ", ".join([f"{k[:3]}. x{v}" for k, v in self.xp_multipliers.items()])
         print(f"╔{border}╗")
         print(f"║ {'ПРОФИЛЬ СТУДЕНТА':^52} ║")
         print(f"╠{border}╣")
         print(f"║ Имя:          {self.name:<38} ║")
         print(f"║ Возраст:      {self.age:<38} ║")
+        print(f"║ Специализ.:   {self.specialization:<38} ║")
+        print(f"║ Множители XP: {mult_text:<38} ║")
         print(f"║ Уровень:      {self.level:<38} ║")
         print(f"║ Опыт (XP):    {f'{self.xp} / {self.xp_to_next_level()}':<38} ║")
         print(f"║ Талант:       {self.talent:<38} ║")
@@ -282,6 +346,25 @@ class Student:
         print(f"╠{border}╣")
         print(f"║ {ach_text:<52} ║")
         print(f"╚{border}╝")
+
+
+def specialization_menu(student: Student):
+    """Интерактивное меню выбора специализации студента (Задание 11)."""
+    options = list(SPECIALIZATIONS.keys())
+    print("\n=== ВЫБОР СПЕЦИАЛИЗАЦИИ ===")
+    for idx, name in enumerate(options, 1):
+        mults = SPECIALIZATIONS[name]["multipliers"]
+        print(f"{idx}. {name} — {SPECIALIZATIONS[name]['description']} (Множители: {mults})")
+
+    choice = input("Введите номер специализации (1-3): ").strip()
+    if choice == "1":
+        student.choose_specialization("Программист")
+    elif choice == "2":
+        student.choose_specialization("Дизайнер")
+    elif choice == "3":
+        student.choose_specialization("Аналитик")
+    else:
+        print("❌ Некорректный выбор. Специализация не изменена.")
 
 
 def calculate_xp(level: int) -> int:
@@ -302,9 +385,9 @@ def show_xp_table(max_level: int = 10):
 
 if __name__ == "__main__":
     student = Student.load_from_json("data/student_profile.json")
-    print("\n--- Генерация случайных событий дня (Задание 10) ---")
-    student.trigger_daily_event()
-    student.trigger_daily_event()
+    print("\n--- Выбор специализации и проверка множителей XP (Задание 11) ---")
+    student.choose_specialization("Программист")
+    student.gain_xp(50, category="Интеллект")  # 50 * 1.3 = 65 XP
     print()
     student.show_profile()
     student.save_to_json("data/student_profile.json")
